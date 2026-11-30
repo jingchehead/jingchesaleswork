@@ -643,97 +643,86 @@
 
       <!-- TAB 5: DASHBOARD -->
       <section id="page-dashboard" class="hidden space-y-6">
-        <div class="flex justify-between items-center">
+        <div class="flex flex-wrap justify-between items-center gap-3">
           <div>
-            <h2 class="text-lg font-bold text-white flex items-center">
-              <span class="w-2 h-2 rounded-full bg-cyan-400 mr-2.5 shadow-[0_0_8px_#22d3ee]"></span>
-              營收與利潤分析看板
-            </h2>
-            <p class="text-xs text-slate-400 mt-0.5">即時掌握全通路毛利、手續費、運費與實質淨利，支援單筆訂單利潤明細匯出</p>
+            <h2 class="text-lg font-bold text-white flex items-center"><span class="w-2 h-2 rounded-full bg-cyan-400 mr-2.5"></span>營收與利潤分析看板</h2>
+            <p class="text-xs text-slate-400 mt-0.5">以實際出貨日認列營收；所有營運指標依所選期間計算</p>
           </div>
-          <button onclick="exportProfitCSV()" class="apple-btn-primary text-white px-4 py-2 rounded-xl font-medium text-xs flex items-center space-x-1.5">
-            <i data-lucide="download" class="w-4 h-4"></i><span>匯出利潤分析 CSV</span>
-          </button>
+          <button onclick="exportProfitCSV()" class="apple-btn-primary text-white px-4 py-2 rounded-xl font-medium text-xs flex items-center space-x-1.5"><i data-lucide="download" class="w-4 h-4"></i><span>匯出利潤分析 CSV</span></button>
         </div>
 
-        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-          <div class="apple-card p-4 rounded-2xl">
-            <p class="text-[11px] text-slate-400">總營業額 (GMV)</p>
-            <p class="text-xl font-bold text-white mt-1.5 tracking-tight" id="dash-gmv">NT$ 0</p>
-          </div>
-          <div class="apple-card p-4 rounded-2xl">
-            <p class="text-[11px] text-slate-400">商品與運費成本</p>
-            <p class="text-xl font-bold text-slate-200 mt-1.5 tracking-tight" id="dash-cogs">NT$ 0</p>
-          </div>
-          <div class="apple-card p-4 rounded-2xl">
-            <p class="text-[11px] text-slate-400">平台手續費</p>
-            <p class="text-xl font-bold text-amber-400 mt-1.5 tracking-tight" id="dash-fees">NT$ 0</p>
-          </div>
-          <div class="apple-card p-4 rounded-2xl">
-            <p class="text-[11px] text-slate-400">結算純利潤</p>
-            <p class="text-xl font-bold text-emerald-400 mt-1.5 tracking-tight" id="dash-profit">NT$ 0</p>
-          </div>
-          <div class="apple-card p-4 rounded-2xl">
-            <p class="text-[11px] text-slate-400">平均純利率</p>
-            <p class="text-xl font-bold ai-gradient-text mt-1.5 tracking-tight" id="dash-margin">0%</p>
-          </div>
-          <div class="apple-card p-4 rounded-2xl">
-            <p class="text-[11px] text-slate-400">待收款金額 (AR)</p>
-            <p class="text-xl font-bold text-purple-400 mt-1.5 tracking-tight" id="dash-pending">NT$ 0</p>
+        <div class="apple-card p-4 md:p-5 rounded-2xl space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-sm font-semibold text-white">分析期間</h3><div class="flex flex-wrap gap-2">
+            <button type="button" onclick="setDashboardRange('thisMonth')" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-slate-200">本月</button>
+            <button type="button" onclick="setDashboardRange('lastMonth')" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-slate-200">上月</button>
+            <button type="button" onclick="setDashboardRange('thisYear')" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-slate-200">今年</button>
+            <button type="button" onclick="setDashboardRange('last30')" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-slate-200">近30天</button>
+          </div></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+            <label class="text-xs text-slate-400">出貨日期（起）<input id="dash-start-date" type="date" onchange="renderDashboardPage()" class="apple-input block w-full mt-1 px-3 py-2 text-white"></label>
+            <label class="text-xs text-slate-400">出貨日期（迄）<input id="dash-end-date" type="date" onchange="renderDashboardPage()" class="apple-input block w-full mt-1 px-3 py-2 text-white"></label>
+            <label class="text-xs text-slate-400">比較基準<select id="dash-compare-mode" onchange="renderDashboardPage()" class="apple-input block w-full mt-1 px-3 py-2 text-white"><option value="previous">上一個相同天數期間</option><option value="yoy">去年同期</option></select></label>
+            <div class="text-xs text-slate-400 pb-2" id="dash-period-caption">統計基準：實際出貨日</div>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div class="apple-card p-5 rounded-2xl flex flex-col justify-between">
-            <h3 class="text-sm font-semibold text-white flex items-center"><i data-lucide="pie-chart" class="w-4 h-4 mr-2 text-sky-400"></i>各通路銷售占比 (GMV)</h3>
-            <div class="w-full h-64 mt-4 relative flex items-center justify-center">
-              <canvas id="chart-channel"></canvas>
+        <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+          <div class="apple-card p-4 rounded-2xl"><p class="text-[11px] text-slate-400">出貨營業額</p><p class="text-xl font-bold text-white mt-1.5" id="dash-gmv">NT$ 0</p><p class="text-[10px] text-slate-500 mt-1" id="dash-gmv-change">較比較期間 —</p></div>
+          <div class="apple-card p-4 rounded-2xl"><p class="text-[11px] text-slate-400">商品與運費成本</p><p class="text-xl font-bold text-slate-200 mt-1.5" id="dash-cogs">NT$ 0</p><p class="text-[10px] text-slate-500 mt-1">舊訂單若無成本快照，回查目前商品主檔</p></div>
+          <div class="apple-card p-4 rounded-2xl"><p class="text-[11px] text-slate-400">平台手續費</p><p class="text-xl font-bold text-amber-400 mt-1.5" id="dash-fees">NT$ 0</p><p class="text-[10px] text-slate-500 mt-1">依目前渠道抽成設定估算</p></div>
+          <div class="apple-card p-4 rounded-2xl"><p class="text-[11px] text-slate-400">訂單貢獻利潤</p><p class="text-xl font-bold text-emerald-400 mt-1.5" id="dash-profit">NT$ 0</p><p class="text-[10px] text-slate-500 mt-1" id="dash-profit-change">較比較期間 —</p></div>
+          <div class="apple-card p-4 rounded-2xl"><p class="text-[11px] text-slate-400">貢獻利潤率</p><p class="text-xl font-bold text-cyan-300 mt-1.5" id="dash-margin">0%</p><p class="text-[10px] text-slate-500 mt-1">尚未扣除薪資、租金等營運費</p></div>
+          <div class="apple-card p-4 rounded-2xl"><p class="text-[11px] text-slate-400">期間未收應收帳款</p><p class="text-xl font-bold text-purple-400 mt-1.5" id="dash-pending">NT$ 0</p><p class="text-[10px] text-slate-500 mt-1">所選出貨期間尚未核銷</p></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="apple-card p-4 rounded-2xl lg:col-span-2 space-y-3">
+            <div class="flex flex-wrap justify-between gap-2"><h3 class="text-sm font-semibold text-white">同期／上期經營比較</h3><span class="text-[10px] text-slate-500" id="dash-compare-label">—</span></div>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div class="bg-white/[0.03] rounded-xl p-3"><p class="text-[10px] text-slate-400">比較期間營業額</p><p id="dash-compare-gmv" class="text-base font-semibold text-white mt-1">NT$ 0</p></div>
+              <div class="bg-white/[0.03] rounded-xl p-3"><p class="text-[10px] text-slate-400">營業額差額</p><p id="dash-delta-gmv" class="text-base font-semibold text-white mt-1">NT$ 0</p></div>
+              <div class="bg-white/[0.03] rounded-xl p-3"><p class="text-[10px] text-slate-400">比較期間貢獻利潤</p><p id="dash-compare-profit" class="text-base font-semibold text-white mt-1">NT$ 0</p></div>
+              <div class="bg-white/[0.03] rounded-xl p-3"><p class="text-[10px] text-slate-400">利潤差額</p><p id="dash-delta-profit" class="text-base font-semibold text-white mt-1">NT$ 0</p></div>
             </div>
           </div>
-          <div class="apple-card p-5 rounded-2xl flex flex-col justify-between">
-            <h3 class="text-sm font-semibold text-white flex items-center"><i data-lucide="bar-chart-3" class="w-4 h-4 mr-2 text-indigo-400"></i>月度營收與實質純利走勢</h3>
-            <div class="w-full h-64 mt-4">
-              <canvas id="chart-monthly"></canvas>
+          <div class="apple-card p-4 rounded-2xl space-y-3">
+            <h3 class="text-sm font-semibold text-white">每月營業額目標</h3>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="text-[11px] text-slate-400">目標月份<input id="dash-target-month" type="month" onchange="loadDashboardTargetInput()" class="apple-input block w-full mt-1 px-2 py-2 text-white"></label>
+              <label class="text-[11px] text-slate-400">營業額目標<input id="dash-month-target" type="number" min="0" step="1000" placeholder="例如 500000" class="apple-input block w-full mt-1 px-2 py-2 text-white"></label>
             </div>
+            <button onclick="saveDashboardMonthlyTarget()" class="w-full apple-btn-primary text-white rounded-lg py-2 text-xs">儲存該月目標</button>
+            <div class="flex justify-between text-xs"><span class="text-slate-400">期間目標達成率</span><strong id="dash-target-rate" class="text-cyan-300">尚未設定</strong></div>
+            <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden"><div id="dash-target-progress" class="h-full bg-cyan-400 rounded-full" style="width:0%"></div></div>
+            <p id="dash-target-detail" class="text-[10px] text-slate-500">可逐月設定目標；分析區間跨月時會加總各月目標。</p>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div class="apple-card p-5 rounded-2xl space-y-4">
-            <h3 class="text-sm font-semibold text-white flex items-center"><i data-lucide="award" class="w-4 h-4 mr-2 text-amber-400"></i>全通路產品銷售總量排名</h3>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-sm text-slate-300">
-                <thead class="bg-white/[0.03] text-slate-400 text-[11px] uppercase border-b border-white/10">
-                  <tr>
-                    <th class="p-3">排名</th>
-                    <th class="p-3">商品名稱 (SKU)</th>
-                    <th class="p-3">總銷售數量</th>
-                    <th class="p-3">總銷售額</th>
-                  </tr>
-                </thead>
-                <tbody id="total-rank-tbody" class="divide-y divide-white/[0.06]"></tbody>
-              </table>
-            </div>
-          </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="apple-card p-5 rounded-2xl"><h3 class="text-sm font-semibold text-white">各通路營業額占比</h3><div class="w-full h-64 mt-4"><canvas id="chart-channel"></canvas></div></div>
+          <div class="apple-card p-5 rounded-2xl"><h3 class="text-sm font-semibold text-white">期間內月度營收與貢獻利潤</h3><div class="w-full h-64 mt-4"><canvas id="chart-monthly"></canvas></div></div>
+        </div>
 
-          <div class="apple-card p-5 rounded-2xl space-y-4">
-            <div class="flex justify-between items-center">
-              <h3 class="text-sm font-semibold text-white flex items-center"><i data-lucide="layers" class="w-4 h-4 mr-2 text-cyan-400"></i>各通路產品銷售總量明細</h3>
-              <select id="dash-channel-select" onchange="renderDashboardPage()" class="apple-input text-xs px-2.5 py-1.5 text-white"></select>
-            </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-sm text-slate-300">
-                <thead class="bg-white/[0.03] text-slate-400 text-[11px] uppercase border-b border-white/10">
-                  <tr>
-                    <th class="p-3">商品名稱 (SKU)</th>
-                    <th class="p-3">該通路銷量</th>
-                    <th class="p-3">該通路營業額</th>
-                  </tr>
-                </thead>
-                <tbody id="channel-rank-tbody" class="divide-y divide-white/[0.06]"></tbody>
-              </table>
-            </div>
+        <div class="apple-card p-5 rounded-2xl space-y-3">
+          <h3 class="text-sm font-semibold text-white">通路獲利分析</h3>
+          <div class="overflow-x-auto"><table class="w-full text-left text-xs text-slate-300"><thead class="text-slate-400 border-b border-white/10"><tr><th class="p-3">銷售通路</th><th class="p-3 text-right">營業額</th><th class="p-3 text-right">商品成本</th><th class="p-3 text-right">平台費</th><th class="p-3 text-right">運費</th><th class="p-3 text-right">貢獻利潤</th><th class="p-3 text-right">利潤率</th></tr></thead><tbody id="dash-channel-profit-tbody"></tbody></table></div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <div class="apple-card p-5 rounded-2xl space-y-3"><h3 class="text-sm font-semibold text-white">商品毛利排名</h3><div class="overflow-x-auto"><table class="w-full text-left text-xs text-slate-300"><thead class="text-slate-400 border-b border-white/10"><tr><th class="p-3">排名／商品</th><th class="p-3 text-right">銷量</th><th class="p-3 text-right">營業額</th><th class="p-3 text-right">商品成本</th><th class="p-3 text-right">毛利</th><th class="p-3 text-right">毛利率</th></tr></thead><tbody id="dash-product-margin-tbody"></tbody></table></div></div>
+          <div class="apple-card p-5 rounded-2xl space-y-3"><div class="flex flex-wrap justify-between items-center gap-2"><h3 class="text-sm font-semibold text-white">各通路商品銷售明細</h3><select id="dash-channel-select" onchange="renderDashboardPage()" class="apple-input text-xs px-2.5 py-1.5 text-white"></select></div><div class="overflow-x-auto"><table class="w-full text-left text-xs text-slate-300"><thead class="text-slate-400 border-b border-white/10"><tr><th class="p-3">商品名稱 (SKU)</th><th class="p-3 text-right">銷量</th><th class="p-3 text-right">營業額</th></tr></thead><tbody id="channel-rank-tbody"></tbody></table></div></div>
+        </div>
+
+        <div class="apple-card p-5 rounded-2xl space-y-3">
+          <h3 class="text-sm font-semibold text-white">應收帳款與收款分析</h3>
+          <p class="text-[10px] text-slate-500">應收帳款依所選出貨期間統計；實際收款依收款核銷日期統計。現行系統採整筆核銷，未支援部分收款。</p>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div class="bg-white/[0.03] rounded-xl p-3"><p class="text-[10px] text-slate-400">期間出貨應收總額</p><p id="dash-ar-total" class="text-base font-semibold text-white mt-1">NT$ 0</p></div>
+            <div class="bg-white/[0.03] rounded-xl p-3"><p class="text-[10px] text-slate-400">已核銷訂單金額</p><p id="dash-ar-paid" class="text-base font-semibold text-emerald-300 mt-1">NT$ 0</p></div>
+            <div class="bg-white/[0.03] rounded-xl p-3"><p class="text-[10px] text-slate-400">尚未收款金額</p><p id="dash-ar-unpaid" class="text-base font-semibold text-rose-300 mt-1">NT$ 0</p></div>
+            <div class="bg-white/[0.03] rounded-xl p-3"><p class="text-[10px] text-slate-400">本期間實際核銷收款</p><p id="dash-cash-received" class="text-base font-semibold text-cyan-300 mt-1">NT$ 0</p></div>
           </div>
+          <div class="overflow-x-auto"><table class="w-full text-left text-xs text-slate-300"><thead class="text-slate-400 border-b border-white/10"><tr><th class="p-3">收款狀態</th><th class="p-3 text-right">訂單數</th><th class="p-3 text-right">金額</th><th class="p-3">說明</th></tr></thead><tbody id="dash-payment-tbody"></tbody></table></div>
         </div>
       </section>
 
@@ -4001,71 +3990,200 @@ ${err?.message || err}`);
     }
 
     let chart1 = null, chart2 = null;
-    function renderDashboardPage() {
-      let gmv = 0, cogs = 0, fees = 0, profit = 0, pending = 0;
-      const chanGmv = {}, totStats = {}, chanStats = {};
-
-      DB_ORDERS.forEach(o => {
-        if (o.status === '已出貨') {
-          gmv += o.price;
-          let cost = 0;
-          if (o.items) {
-            o.items.forEach(it => {
-              const p = DB_PRODUCTS.find(x => x.id === it.productId || x.sku === it.productId) || { cost: 0 };
-              cost += (Number(p.cost) || 0) * it.qty;
-              const itemRev = it.unitPrice ? (it.unitPrice * it.qty) : Math.round(o.price / o.items.length);
-              if (!totStats[it.productId]) totStats[it.productId] = { qty: 0, rev: 0 };
-              totStats[it.productId].qty += it.qty;
-              totStats[it.productId].rev += itemRev;
-              if (!chanStats[o.channel]) chanStats[o.channel] = {};
-              if (!chanStats[o.channel][it.productId]) chanStats[o.channel][it.productId] = { qty: 0, rev: 0 };
-              chanStats[o.channel][it.productId].qty += it.qty;
-              chanStats[o.channel][it.productId].rev += itemRev;
-            });
-          }
-          const shippingFee = o.shipping_fee ?? o.shippingFee ?? 0;
-          const totalCost = cost + shippingFee;
-          cogs += totalCost;
-          const fee = Math.round(o.price * getRate(o.channel));
-          fees += fee;
-          profit += (o.price - totalCost - fee);
-          if ((o.payment_status || o.paymentStatus || '未收款') === '未收款') pending += (o.price - fee);
-          chanGmv[o.channel] = (chanGmv[o.channel] || 0) + o.price;
-        }
+    function dashboardDateISO(d) {
+      const x = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+      return x.toISOString().slice(0, 10);
+    }
+    function dashboardMoney(n) { return `NT$ ${Math.round(Number(n) || 0).toLocaleString('en-US')}`; }
+    function dashboardMonthKey(dateStr) { return String(dateStr || '').slice(0, 7); }
+    function dashboardGetTargets() {
+      try { return JSON.parse(localStorage.getItem('jc_monthly_sales_targets') || '{}') || {}; }
+      catch (_) { return {}; }
+    }
+    function loadDashboardTargetInput() {
+      const month = document.getElementById('dash-target-month')?.value;
+      const targets = dashboardGetTargets();
+      const input = document.getElementById('dash-month-target');
+      if (input) input.value = month && targets[month] !== undefined ? targets[month] : '';
+    }
+    function saveDashboardMonthlyTarget() {
+      const month = document.getElementById('dash-target-month')?.value;
+      const amount = Number(document.getElementById('dash-month-target')?.value);
+      if (!month) return alert('請先選擇目標月份。');
+      if (!Number.isFinite(amount) || amount < 0) return alert('請輸入有效的營業額目標。');
+      const targets = dashboardGetTargets(); targets[month] = amount;
+      localStorage.setItem('jc_monthly_sales_targets', JSON.stringify(targets));
+      renderDashboardPage();
+      alert(`${month} 營業額目標已儲存：${dashboardMoney(amount)}`);
+    }
+    function setDashboardRange(preset) {
+      const now = new Date(); let start, end;
+      if (preset === 'thisMonth') { start = new Date(now.getFullYear(), now.getMonth(), 1); end = new Date(now.getFullYear(), now.getMonth() + 1, 0); }
+      else if (preset === 'lastMonth') { start = new Date(now.getFullYear(), now.getMonth() - 1, 1); end = new Date(now.getFullYear(), now.getMonth(), 0); }
+      else if (preset === 'thisYear') { start = new Date(now.getFullYear(), 0, 1); end = new Date(now.getFullYear(), 11, 31); }
+      else { end = new Date(now.getFullYear(), now.getMonth(), now.getDate()); start = new Date(end); start.setDate(start.getDate() - 29); }
+      document.getElementById('dash-start-date').value = dashboardDateISO(start);
+      document.getElementById('dash-end-date').value = dashboardDateISO(end);
+      renderDashboardPage();
+    }
+    function dashboardOrderDate(o) { return String(o.ship_date || o.shipDate || o.shipped_at || o.shippedAt || '').slice(0, 10); }
+    function dashboardCostForItem(it) {
+      const p = (DB_PRODUCTS || []).find(x => String(x.id) === String(it.productId || it.product_id || '') || (it.sku && String(x.sku) === String(it.sku)) || (it.model && String(x.model) === String(it.model)));
+      const snapshot = it.unitCost ?? it.unit_cost ?? it.costSnapshot ?? it.cost_snapshot ?? it.cost;
+      return Math.max(0, Number(snapshot !== undefined && snapshot !== null && snapshot !== '' ? snapshot : (p?.cost || 0)) || 0);
+    }
+    function dashboardSummarize(orders) {
+      const out = { gmv: 0, itemCost: 0, shipping: 0, fees: 0, profit: 0, count: 0, paid: 0, unpaid: 0, channels: {}, products: {}, channelProducts: {} };
+      (orders || []).forEach(o => {
+        if (o.status !== '已出貨') return;
+        const amount = Number(o.price) || 0, items = Array.isArray(o.items) ? o.items : [];
+        const channel = o.channel || '未指定通路';
+        const shipCost = Number(o.shipping_fee ?? o.shippingFee ?? 0) || 0;
+        const fee = Math.round(amount * (Number(getRate(channel)) || 0));
+        const itemRows = items.map(it => {
+          const qty = Math.max(0, Number(it.qty) || 0);
+          const unit = Number(it.unitPrice ?? it.unit_price ?? 0) || 0;
+          const rawRev = unit * qty;
+          const cost = dashboardCostForItem(it) * qty;
+          const pid = String(it.productId || it.product_id || it.sku || it.model || getOrderItemDisplayName(it, DB_PRODUCTS));
+          const product = (DB_PRODUCTS || []).find(p => String(p.id) === String(it.productId || it.product_id || '') || (it.sku && String(p.sku) === String(it.sku)) || (it.model && String(p.model) === String(it.model)));
+          return { it, qty, rawRev, cost, pid, product };
+        });
+        const rawTotal = itemRows.reduce((a, x) => a + x.rawRev, 0);
+        const totalQty = itemRows.reduce((a, x) => a + x.qty, 0);
+        itemRows.forEach(row => {
+          row.rev = rawTotal > 0 ? amount * row.rawRev / rawTotal : (totalQty > 0 ? amount * row.qty / totalQty : 0);
+        });
+        const costTotal = itemRows.reduce((a, x) => a + x.cost, 0);
+        const profit = amount - costTotal - shipCost - fee;
+        out.gmv += amount; out.itemCost += costTotal; out.shipping += shipCost; out.fees += fee; out.profit += profit; out.count++;
+        if ((o.payment_status || o.paymentStatus || '未收款') === '已收款') out.paid += amount; else out.unpaid += amount;
+        if (!out.channels[channel]) out.channels[channel] = { gmv: 0, cost: 0, fee: 0, shipping: 0, profit: 0, count: 0 };
+        const ch = out.channels[channel]; ch.gmv += amount; ch.cost += costTotal; ch.fee += fee; ch.shipping += shipCost; ch.profit += profit; ch.count++;
+        itemRows.forEach(row => {
+          const name = getOrderItemDisplayName(row.it, DB_PRODUCTS);
+          const sku = row.it.sku || row.product?.sku || row.it.model || '';
+          const key = row.pid;
+          if (!out.products[key]) out.products[key] = { name, sku, qty: 0, rev: 0, cost: 0 };
+          out.products[key].qty += row.qty; out.products[key].rev += row.rev; out.products[key].cost += row.cost;
+          if (!out.channelProducts[channel]) out.channelProducts[channel] = {};
+          if (!out.channelProducts[channel][key]) out.channelProducts[channel][key] = { name, sku, qty: 0, rev: 0 };
+          out.channelProducts[channel][key].qty += row.qty; out.channelProducts[channel][key].rev += row.rev;
+        });
       });
+      return out;
+    }
+    function renderDashboardPage() {
+      const startEl = document.getElementById('dash-start-date'), endEl = document.getElementById('dash-end-date');
+      if (!startEl || !endEl) return;
+      const now = new Date();
+      if (!startEl.value) startEl.value = dashboardDateISO(new Date(now.getFullYear(), now.getMonth(), 1));
+      if (!endEl.value) endEl.value = dashboardDateISO(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+      const start = startEl.value, end = endEl.value;
+      if (!start || !end || start > end) { document.getElementById('dash-period-caption').innerText = '日期區間無效，請確認起訖日期。'; return; }
+      const days = Math.round((new Date(end + 'T00:00:00') - new Date(start + 'T00:00:00')) / 86400000) + 1;
+      const compareMode = document.getElementById('dash-compare-mode')?.value || 'previous';
+      let compareStart, compareEnd;
+      if (compareMode === 'yoy') {
+        const a = new Date(start + 'T00:00:00'), b = new Date(end + 'T00:00:00');
+        a.setFullYear(a.getFullYear() - 1); b.setFullYear(b.getFullYear() - 1);
+        compareStart = dashboardDateISO(a); compareEnd = dashboardDateISO(b);
+      } else {
+        const b = new Date(start + 'T00:00:00'); b.setDate(b.getDate() - 1);
+        const a = new Date(b); a.setDate(a.getDate() - days + 1);
+        compareStart = dashboardDateISO(a); compareEnd = dashboardDateISO(b);
+      }
+      const shipped = DB_ORDERS.filter(o => o.status === '已出貨' && dashboardOrderDate(o));
+      const inRange = shipped.filter(o => { const d = dashboardOrderDate(o); return d >= start && d <= end; });
+      const comparison = shipped.filter(o => { const d = dashboardOrderDate(o); return d >= compareStart && d <= compareEnd; });
+      const cur = dashboardSummarize(inRange), prev = dashboardSummarize(comparison);
+      const pct = (a, b) => b ? `${((a - b) / Math.abs(b) * 100) >= 0 ? '+' : ''}${(((a - b) / Math.abs(b)) * 100).toFixed(1)}%` : (a ? '新增' : '—');
+      document.getElementById('dash-period-caption').innerText = `統計基準：實際出貨日｜${start} 至 ${end}｜${days} 天｜${cur.count} 筆出貨訂單`;
+      document.getElementById('dash-gmv').innerText = dashboardMoney(cur.gmv);
+      document.getElementById('dash-cogs').innerText = dashboardMoney(cur.itemCost + cur.shipping);
+      document.getElementById('dash-fees').innerText = dashboardMoney(cur.fees);
+      document.getElementById('dash-profit').innerText = dashboardMoney(cur.profit);
+      document.getElementById('dash-margin').innerText = `${cur.gmv ? (cur.profit / cur.gmv * 100).toFixed(1) : '0.0'}%`;
+      document.getElementById('dash-pending').innerText = dashboardMoney(cur.unpaid);
+      document.getElementById('dash-gmv-change').innerText = `較比較期間 ${pct(cur.gmv, prev.gmv)}`;
+      document.getElementById('dash-profit-change').innerText = `較比較期間 ${pct(cur.profit, prev.profit)}`;
+      document.getElementById('dash-compare-label').innerText = `${compareStart} 至 ${compareEnd}`;
+      document.getElementById('dash-compare-gmv').innerText = dashboardMoney(prev.gmv);
+      document.getElementById('dash-delta-gmv').innerText = `${cur.gmv - prev.gmv >= 0 ? '+' : ''}${dashboardMoney(cur.gmv - prev.gmv)}`;
+      document.getElementById('dash-compare-profit').innerText = dashboardMoney(prev.profit);
+      document.getElementById('dash-delta-profit').innerText = `${cur.profit - prev.profit >= 0 ? '+' : ''}${dashboardMoney(cur.profit - prev.profit)}`;
 
-      document.getElementById('dash-gmv').innerText = `NT$ ${gmv.toLocaleString()}`;
-      document.getElementById('dash-cogs').innerText = `NT$ ${cogs.toLocaleString()}`;
-      document.getElementById('dash-fees').innerText = `NT$ ${fees.toLocaleString()}`;
-      document.getElementById('dash-profit').innerText = `NT$ ${profit.toLocaleString()}`;
-      document.getElementById('dash-margin').innerText = gmv ? `${((profit / gmv) * 100).toFixed(1)}%` : '0%';
-      document.getElementById('dash-pending').innerText = `NT$ ${pending.toLocaleString()}`;
-
+      const monthBuckets = {};
+      inRange.forEach(o => { const m = dashboardMonthKey(dashboardOrderDate(o)); if (!monthBuckets[m]) monthBuckets[m] = []; monthBuckets[m].push(o); });
+      const monthLabels = [];
+      const monthCursorForChart = new Date(start.slice(0,7) + '-01T00:00:00');
+      const lastChartMonth = end.slice(0,7);
+      while (dashboardMonthKey(dashboardDateISO(monthCursorForChart)) <= lastChartMonth) {
+        monthLabels.push(dashboardMonthKey(dashboardDateISO(monthCursorForChart)));
+        monthCursorForChart.setMonth(monthCursorForChart.getMonth() + 1);
+      }
+      const monthSummaries = monthLabels.map(m => dashboardSummarize(monthBuckets[m] || []));
       const ctx1 = document.getElementById('chart-channel')?.getContext('2d');
-      if (ctx1) {
+      if (ctx1 && typeof Chart !== 'undefined') {
         if (chart1) chart1.destroy();
-        chart1 = new Chart(ctx1, { type: 'doughnut', data: { labels: Object.keys(chanGmv), datasets: [{ data: Object.values(chanGmv), backgroundColor: ['#38bdf8', '#818cf8', '#34d399', '#c084fc', '#fbbf24'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#94a3b8' } } } } });
+        chart1 = new Chart(ctx1, { type: 'doughnut', data: { labels: Object.keys(cur.channels), datasets: [{ data: Object.values(cur.channels).map(x => x.gmv), backgroundColor: ['#38bdf8', '#818cf8', '#34d399', '#c084fc', '#fbbf24', '#fb7185', '#a3e635'], borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#94a3b8' } } } } });
       }
       const ctx2 = document.getElementById('chart-monthly')?.getContext('2d');
-      if (ctx2) {
+      if (ctx2 && typeof Chart !== 'undefined') {
         if (chart2) chart2.destroy();
-        chart2 = new Chart(ctx2, { type: 'bar', data: { labels: ['前期', '當前'], datasets: [{ label: 'GMV (營業額)', data: [0, gmv], backgroundColor: '#38bdf8', borderRadius: 6 }, { label: '實質純利', data: [0, profit], backgroundColor: '#34d399', borderRadius: 6 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#94a3b8' } } } } });
+        chart2 = new Chart(ctx2, { type: 'bar', data: { labels: monthLabels.length ? monthLabels : ['所選期間無出貨'], datasets: [{ label: '營業額', data: monthSummaries.length ? monthSummaries.map(x => x.gmv) : [0], backgroundColor: '#38bdf8', borderRadius: 5 }, { label: '訂單貢獻利潤', data: monthSummaries.length ? monthSummaries.map(x => x.profit) : [0], backgroundColor: '#34d399', borderRadius: 5 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#94a3b8' } } }, scales: { x: { ticks: { color: '#94a3b8' }, grid: { display: false } }, y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,.12)' } } } } });
       }
 
-      const sortedTot = Object.entries(totStats).sort((a, b) => b[1].qty - a[1].qty);
-      document.getElementById('total-rank-tbody').innerHTML = sortedTot.length > 0 ? sortedTot.map(([pid, stat], idx) => {
-        const p = DB_PRODUCTS.find(x => x.id === pid || x.sku === pid) || { name: '未知商品', sku: '' };
-        return `<tr class="hover:bg-white/[0.03] transition"><td class="p-3 font-bold text-sky-400">#${idx + 1}</td><td class="p-3 text-white text-xs">${p.name}<span class="block text-[10px] font-mono text-slate-400">${p.sku}</span></td><td class="p-3 font-semibold text-emerald-400 text-xs">${stat.qty} 件</td><td class="p-3 text-slate-300 text-xs">NT$ ${stat.rev.toLocaleString()}</td></tr>`;
-      }).join('') : `<tr><td colspan="4" class="p-4 text-center text-slate-500 text-xs">尚無銷售數據</td></tr>`;
+      const channelRows = Object.entries(cur.channels).sort((a,b) => b[1].profit - a[1].profit);
+      document.getElementById('dash-channel-profit-tbody').innerHTML = channelRows.length ? channelRows.map(([name,x]) => `<tr class="border-b border-white/[0.05]"><td class="p-3 text-white">${name}<span class="block text-[10px] text-slate-500">${x.count} 筆訂單</span></td><td class="p-3 text-right">${dashboardMoney(x.gmv)}</td><td class="p-3 text-right">${dashboardMoney(x.cost)}</td><td class="p-3 text-right">${dashboardMoney(x.fee)}</td><td class="p-3 text-right">${dashboardMoney(x.shipping)}</td><td class="p-3 text-right font-semibold ${x.profit >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${dashboardMoney(x.profit)}</td><td class="p-3 text-right">${x.gmv ? (x.profit/x.gmv*100).toFixed(1) : '0.0'}%</td></tr>`).join('') : `<tr><td colspan="7" class="p-4 text-center text-slate-500">所選期間沒有已出貨資料</td></tr>`;
 
+      const products = Object.entries(cur.products).sort((a,b) => (b[1].rev-b[1].cost) - (a[1].rev-a[1].cost));
+      document.getElementById('dash-product-margin-tbody').innerHTML = products.length ? products.map(([id,x],i) => { const gp=x.rev-x.cost; return `<tr class="border-b border-white/[0.05]"><td class="p-3 text-white">#${i+1} ${x.name}<span class="block text-[10px] text-slate-500">${x.sku || id}</span></td><td class="p-3 text-right">${x.qty}</td><td class="p-3 text-right">${dashboardMoney(x.rev)}</td><td class="p-3 text-right">${dashboardMoney(x.cost)}</td><td class="p-3 text-right font-semibold ${gp>=0?'text-emerald-300':'text-rose-300'}">${dashboardMoney(gp)}</td><td class="p-3 text-right">${x.rev ? (gp/x.rev*100).toFixed(1) : '0.0'}%</td></tr>`; }).join('') : `<tr><td colspan="6" class="p-4 text-center text-slate-500">所選期間沒有商品銷售資料</td></tr>`;
       const dSel = document.getElementById('dash-channel-select');
-      const curCh = dSel.value || DB_CHANNELS[0]?.name || '';
-      dSel.innerHTML = DB_CHANNELS.map(c => `<option value="${c.name}" ${c.name === curCh ? 'selected' : ''}>${c.name}</option>`).join('');
-      const sortedCh = Object.entries(chanStats[dSel.value] || {}).sort((a, b) => b[1].qty - a[1].qty);
-      document.getElementById('channel-rank-tbody').innerHTML = sortedCh.length > 0 ? sortedCh.map(([pid, stat]) => {
-        const p = DB_PRODUCTS.find(x => x.id === pid || x.sku === pid) || { name: '未知商品', sku: '' };
-        return `<tr class="hover:bg-white/[0.03] transition"><td class="p-3 text-white text-xs">${p.name}<span class="block text-[10px] font-mono text-slate-400">${p.sku}</span></td><td class="p-3 font-semibold text-emerald-400 text-xs">${stat.qty} 件</td><td class="p-3 text-slate-300 text-xs">NT$ ${stat.rev.toLocaleString()}</td></tr>`;
-      }).join('') : `<tr><td colspan="3" class="p-4 text-center text-slate-500 text-xs">該渠道尚無銷量</td></tr>`;
+      if (dSel) {
+        const old = dSel.value || Object.keys(cur.channelProducts)[0] || DB_CHANNELS[0]?.name || '';
+        dSel.innerHTML = (DB_CHANNELS || []).map(c => `<option value="${c.name}" ${c.name === old ? 'selected' : ''}>${c.name}</option>`).join('');
+        if (old && !Array.from(dSel.options).some(o => o.value === old)) dSel.value = Object.keys(cur.channelProducts)[0] || '';
+        const list = Object.entries(cur.channelProducts[dSel.value] || {}).sort((a,b) => b[1].qty-a[1].qty);
+        document.getElementById('channel-rank-tbody').innerHTML = list.length ? list.map(([id,x]) => `<tr class="border-b border-white/[0.05]"><td class="p-3 text-white">${x.name}<span class="block text-[10px] text-slate-500">${x.sku || id}</span></td><td class="p-3 text-right">${x.qty}</td><td class="p-3 text-right">${dashboardMoney(x.rev)}</td></tr>`).join('') : `<tr><td colspan="3" class="p-4 text-center text-slate-500">該通路所選期間沒有銷售資料</td></tr>`;
+      }
+
+      // 應收帳款以所選出貨期間為母體；實際收款則以 paid_date 落在所選日期區間為準。
+      const paidOrders = inRange.filter(o => (o.payment_status || o.paymentStatus || '未收款') === '已收款');
+      const unpaidOrders = inRange.filter(o => (o.payment_status || o.paymentStatus || '未收款') !== '已收款');
+      const receivedInPeriod = shipped.filter(o => { const d=String(o.paid_date || o.paidDate || '').slice(0,10); return (o.payment_status || o.paymentStatus || '') === '已收款' && d >= start && d <= end; });
+      const paidAmount = paidOrders.reduce((a,o)=>a+(Number(o.price)||0),0), unpaidAmount = unpaidOrders.reduce((a,o)=>a+(Number(o.price)||0),0);
+      const cashAmount = receivedInPeriod.reduce((a,o)=>a+(Number(o.price)||0),0);
+      document.getElementById('dash-ar-total').innerText = dashboardMoney(paidAmount+unpaidAmount);
+      document.getElementById('dash-ar-paid').innerText = dashboardMoney(paidAmount);
+      document.getElementById('dash-ar-unpaid').innerText = dashboardMoney(unpaidAmount);
+      document.getElementById('dash-cash-received').innerText = dashboardMoney(cashAmount);
+      document.getElementById('dash-payment-tbody').innerHTML = `<tr class="border-b border-white/[0.05]"><td class="p-3 text-emerald-300">已核銷</td><td class="p-3 text-right">${paidOrders.length}</td><td class="p-3 text-right">${dashboardMoney(paidAmount)}</td><td class="p-3 text-slate-500">所選出貨期間已收款訂單</td></tr><tr><td class="p-3 text-rose-300">未收款</td><td class="p-3 text-right">${unpaidOrders.length}</td><td class="p-3 text-right">${dashboardMoney(unpaidAmount)}</td><td class="p-3 text-slate-500">所選出貨期間尚未核銷訂單</td></tr><tr><td class="p-3 text-cyan-300">本期收款</td><td class="p-3 text-right">${receivedInPeriod.length}</td><td class="p-3 text-right">${dashboardMoney(cashAmount)}</td><td class="p-3 text-slate-500">依實際收款核銷日期歸屬</td></tr>`;
+
+      const targets = dashboardGetTargets();
+      const targetMonthEl = document.getElementById('dash-target-month');
+      if (targetMonthEl && !targetMonthEl.value) targetMonthEl.value = dashboardMonthKey(dashboardDateISO(now));
+      const selectedTargetMonth = targetMonthEl?.value || dashboardMonthKey(start);
+      document.getElementById('dash-month-target').value = targets[selectedTargetMonth] ?? '';
+      let targetTotal = 0, targetMissing = [];
+      const monthCursor = new Date(start.slice(0,7)+'-01T00:00:00'); const lastMonth = end.slice(0,7);
+      while (dashboardMonthKey(dashboardDateISO(monthCursor)) <= lastMonth) {
+        const key = dashboardMonthKey(dashboardDateISO(monthCursor));
+        if (targets[key] !== undefined && Number(targets[key]) > 0) {
+          const monthStart = new Date(key + '-01T00:00:00');
+          const monthEnd = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0);
+          const overlapStart = new Date(Math.max(new Date(start + 'T00:00:00').getTime(), monthStart.getTime()));
+          const overlapEnd = new Date(Math.min(new Date(end + 'T00:00:00').getTime(), monthEnd.getTime()));
+          const overlapDays = Math.max(0, Math.round((overlapEnd - overlapStart) / 86400000) + 1);
+          const daysInMonth = monthEnd.getDate();
+          targetTotal += Number(targets[key]) * overlapDays / daysInMonth;
+        } else targetMissing.push(key);
+        monthCursor.setMonth(monthCursor.getMonth()+1);
+      }
+      const targetRate = targetTotal ? cur.gmv / targetTotal * 100 : 0;
+      document.getElementById('dash-target-rate').innerText = targetTotal ? `${targetRate.toFixed(1)}%` : '尚未設定';
+      document.getElementById('dash-target-progress').style.width = `${Math.min(100, Math.max(0,targetRate))}%`;
+      document.getElementById('dash-target-detail').innerText = targetTotal ? `期間目標 ${dashboardMoney(targetTotal)}｜實際 ${dashboardMoney(cur.gmv)}${targetMissing.length ? `｜尚未設定：${targetMissing.join('、')}` : ''}` : `請先設定 ${start.slice(0,7)} 至 ${end.slice(0,7)} 各月份目標；目標儲存在此瀏覽器。`;
     }
 
     function renderChannelsTable() {
@@ -4409,21 +4527,26 @@ ${err?.message || err}`);
     }
 
     function exportProfitCSV() {
-      let csv = '\uFEFF單號,平台/渠道,客戶姓名,出貨日期,成交金額,商品成本,宅配運費,平台手續費,預估純利,收款狀態\n';
+      const start = document.getElementById('dash-start-date')?.value || '';
+      const end = document.getElementById('dash-end-date')?.value || '';
+      let csv = '\uFEFF單號,平台/渠道,客戶姓名,出貨日期,成交金額,商品成本,宅配運費,平台手續費,訂單貢獻利潤,收款狀態\n';
       DB_ORDERS.forEach(o => {
-        if (o.status === '已出貨') {
-          let costSum = 0;
-          if (o.items) o.items.forEach(it => { const p = DB_PRODUCTS.find(x => x.id === it.productId || x.sku === it.productId) || { cost: 0 }; costSum += (Number(p.cost) || 0) * it.qty; });
-          const fee = Math.round(o.price * getRate(o.channel));
-          const shipping = o.shipping_fee ?? o.shippingFee ?? 0;
-          const profit = o.price - (costSum + shipping + fee);
-          csv += `"${o.code}","${o.channel}","${o.customer}","${o.ship_date || o.shipDate || ''}",${o.price},${costSum},${shipping},${fee},${profit},"${o.payment_status || o.paymentStatus || '未收款'}"\n`;
-        }
+        const shipDate = dashboardOrderDate(o);
+        if (o.status !== '已出貨' || !shipDate || (start && shipDate < start) || (end && shipDate > end)) return;
+        let costSum = 0;
+        if (Array.isArray(o.items)) o.items.forEach(it => costSum += dashboardCostForItem(it) * (Number(it.qty) || 0));
+        const amount = Number(o.price) || 0;
+        const fee = Math.round(amount * getRate(o.channel));
+        const shipping = Number(o.shipping_fee ?? o.shippingFee ?? 0) || 0;
+        const profit = amount - costSum - shipping - fee;
+        const safe = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
+        csv += `${safe(o.code)},${safe(o.channel)},${safe(o.customer)},${safe(shipDate)},${amount},${costSum},${shipping},${fee},${profit},${safe(o.payment_status || o.paymentStatus || '未收款')}\n`;
       });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-      a.download = `京徹_單筆訂單利潤分析_${new Date().toISOString().split('T')[0]}.csv`;
+      a.download = `京徹_利潤分析_${start || '全部'}_${end || '全部'}.csv`;
       a.click();
+      URL.revokeObjectURL(a.href);
     }
 
     function refreshAllViews() {
