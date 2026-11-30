@@ -251,13 +251,16 @@
             <h1 class="text-lg font-bold tracking-tight text-white">京徹丨業務管理作業系統</h1>
             <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/40">JCOS 雲端版</span>
           </div>
-          <p class="text-[11px] text-slate-400 mt-0.5">系統版本V20261130</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">系統版本V20261130-CALENDAR</p>
         </div>
       </div>
 
       <nav class="flex space-x-1.5 bg-slate-950/60 p-1.5 rounded-2xl border border-white/10 text-xs overflow-x-auto backdrop-blur-md">
         <button onclick="showTab('orders')" id="tab-btn-orders" class="nav-tab-active px-3.5 py-2 rounded-xl font-medium flex items-center space-x-1.5 transition-all whitespace-nowrap">
           <i data-lucide="file-text" class="w-3.5 h-3.5 text-cyan-300"></i><span>訂單與銷貨</span>
+        </button>
+        <button onclick="showTab('calendar')" id="tab-btn-calendar" class="px-3.5 py-2 rounded-xl font-medium flex items-center space-x-1.5 transition-all text-slate-400 hover:text-sky-300 border border-transparent whitespace-nowrap">
+          <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i><span>營運行事曆</span>
         </button>
         <button onclick="showTab('reconciliation')" id="tab-btn-reconciliation" class="px-3.5 py-2 rounded-xl font-medium flex items-center space-x-1.5 transition-all text-slate-400 hover:text-sky-300 border border-transparent whitespace-nowrap">
           <i data-lucide="check-square" class="w-3.5 h-3.5"></i><span>月底對帳</span>
@@ -395,6 +398,57 @@
               </table>
             </div>
           </div>
+        </div>
+      </section>
+
+      <!-- TAB: OPERATIONS CALENDAR -->
+      <section id="page-calendar" class="hidden space-y-5">
+        <div class="flex flex-wrap justify-between items-end gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-white flex items-center"><span class="w-2 h-2 rounded-full bg-cyan-400 mr-2.5"></span>營運行事曆</h2>
+            <p class="text-xs text-slate-400 mt-0.5">依實際出貨日統計每日訂單筆數與營業額；點選日期可查看當日訂單</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="text-xs text-slate-400">通路檢視
+              <select id="ops-calendar-channel" onchange="renderOperationsCalendar()" class="apple-input ml-1 px-3 py-2 text-xs">
+                <option value="ALL">全部通路合計</option>
+              </select>
+            </label>
+            <button type="button" onclick="calendarGoToday()" class="apple-btn-secondary px-3 py-2 rounded-xl text-xs text-slate-200">回到今天</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="apple-card p-4 rounded-2xl"><p class="text-xs text-slate-400">本月出貨營業額</p><p id="ops-cal-month-revenue" class="text-xl font-bold text-emerald-300 mt-1">NT$ 0</p></div>
+          <div class="apple-card p-4 rounded-2xl"><p class="text-xs text-slate-400">本月出貨訂單</p><p id="ops-cal-month-orders" class="text-xl font-bold text-white mt-1">0 筆</p></div>
+          <div class="apple-card p-4 rounded-2xl"><p class="text-xs text-slate-400">平均客單價</p><p id="ops-cal-month-aov" class="text-xl font-bold text-cyan-300 mt-1">NT$ 0</p></div>
+        </div>
+
+        <div class="apple-card p-4 md:p-5 rounded-2xl space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="calendarShiftMonth(-1)" aria-label="上一個月" class="apple-btn-secondary w-9 h-9 rounded-xl text-white"><i data-lucide="chevron-left" class="w-4 h-4 mx-auto"></i></button>
+              <h3 id="ops-calendar-month-title" class="text-base md:text-lg font-bold text-white min-w-[130px] text-center">月份</h3>
+              <button type="button" onclick="calendarShiftMonth(1)" aria-label="下一個月" class="apple-btn-secondary w-9 h-9 rounded-xl text-white"><i data-lucide="chevron-right" class="w-4 h-4 mx-auto"></i></button>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[10px] text-slate-400">
+              <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-cyan-400"></i>有出貨</span>
+              <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-emerald-400"></i>營業額較高</span>
+              <span>金額為當日已出貨訂單合計</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] text-slate-400">
+            <div class="py-2">日</div><div class="py-2">一</div><div class="py-2">二</div><div class="py-2">三</div><div class="py-2">四</div><div class="py-2">五</div><div class="py-2">六</div>
+          </div>
+          <div id="ops-calendar-grid" class="grid grid-cols-7 gap-1.5"></div>
+        </div>
+
+        <div class="apple-card p-4 md:p-5 rounded-2xl space-y-3">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <div><h3 id="ops-calendar-detail-title" class="text-sm font-semibold text-white">當日訂單明細</h3><p id="ops-calendar-detail-caption" class="text-[10px] text-slate-500 mt-1">選擇月曆日期查看當日訂單</p></div>
+            <div class="text-right"><p class="text-[10px] text-slate-400">當日營業額</p><p id="ops-calendar-detail-total" class="text-lg font-bold text-emerald-300">NT$ 0</p></div>
+          </div>
+          <div class="overflow-x-auto"><table class="w-full text-left text-xs text-slate-300"><thead class="text-slate-400 border-b border-white/10"><tr><th class="p-3">訂單單號</th><th class="p-3">通路</th><th class="p-3">客戶</th><th class="p-3 text-right">成交金額</th><th class="p-3">收款狀態</th><th class="p-3 text-right">操作</th></tr></thead><tbody id="ops-calendar-detail-tbody"></tbody></table></div>
         </div>
       </section>
 
@@ -2212,13 +2266,122 @@
       }
     }
 
+    // ======================================================================
+    // 營運行事曆：依實際出貨日彙總訂單筆數與營業額，不建立重複資料表。
+    // 資料直接讀取既有 DB_ORDERS，因此出貨、修改、退貨或收款更新後可同步反映。
+    // ======================================================================
+    let operationsCalendarMonth = null;
+    let operationsCalendarSelectedDate = '';
+
+    function calendarLocalISO(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    function calendarMoney(value) { return `NT$ ${Math.round(Number(value) || 0).toLocaleString('en-US')}`; }
+    function calendarOrderDate(order) {
+      return String(order.ship_date || order.shipDate || order.shipped_at || order.shippedAt || '').slice(0, 10);
+    }
+    function calendarShiftMonth(delta) {
+      if (!operationsCalendarMonth) operationsCalendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+      operationsCalendarMonth = new Date(operationsCalendarMonth.getFullYear(), operationsCalendarMonth.getMonth() + delta, 1);
+      operationsCalendarSelectedDate = calendarLocalISO(operationsCalendarMonth);
+      renderOperationsCalendar();
+    }
+    function calendarGoToday() {
+      const today = new Date();
+      operationsCalendarMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+      operationsCalendarSelectedDate = calendarLocalISO(today);
+      renderOperationsCalendar();
+    }
+    function calendarSelectDate(dateStr) {
+      operationsCalendarSelectedDate = dateStr;
+      renderOperationsCalendar();
+      const detail = document.getElementById('ops-calendar-detail-title');
+      if (detail) detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    function renderOperationsCalendar() {
+      const grid = document.getElementById('ops-calendar-grid');
+      if (!grid) return;
+      const today = new Date();
+      if (!operationsCalendarMonth) operationsCalendarMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+      if (!operationsCalendarSelectedDate) operationsCalendarSelectedDate = calendarLocalISO(today);
+
+      const channelSelect = document.getElementById('ops-calendar-channel');
+      const selectedChannel = channelSelect?.value || 'ALL';
+      const channelNames = [...new Set([...(DB_CHANNELS || []).map(c => c.name), ...(DB_ORDERS || []).map(o => o.channel).filter(Boolean)])].sort((a,b) => String(a).localeCompare(String(b), 'zh-Hant'));
+      if (channelSelect) {
+        const previous = selectedChannel;
+        channelSelect.innerHTML = `<option value="ALL">全部通路合計</option>` + channelNames.map(name => `<option value="${escapeOrderHtml(name)}">${escapeOrderHtml(name)}</option>`).join('');
+        channelSelect.value = channelNames.includes(previous) || previous === 'ALL' ? previous : 'ALL';
+      }
+      const activeChannel = channelSelect?.value || 'ALL';
+      const shipped = (DB_ORDERS || []).filter(o => o.status === '已出貨' && calendarOrderDate(o));
+      const filtered = activeChannel === 'ALL' ? shipped : shipped.filter(o => o.channel === activeChannel);
+      const year = operationsCalendarMonth.getFullYear(), month = operationsCalendarMonth.getMonth();
+      const monthStart = calendarLocalISO(new Date(year, month, 1));
+      const monthEnd = calendarLocalISO(new Date(year, month + 1, 0));
+      const monthOrders = filtered.filter(o => { const d = calendarOrderDate(o); return d >= monthStart && d <= monthEnd; });
+      const monthRevenue = monthOrders.reduce((sum, o) => sum + (Number(o.price) || 0), 0);
+      const monthAov = monthOrders.length ? monthRevenue / monthOrders.length : 0;
+      document.getElementById('ops-calendar-month-title').innerText = `${year} 年 ${month + 1} 月`;
+      document.getElementById('ops-cal-month-revenue').innerText = calendarMoney(monthRevenue);
+      document.getElementById('ops-cal-month-orders').innerText = `${monthOrders.length.toLocaleString()} 筆`;
+      document.getElementById('ops-cal-month-aov').innerText = calendarMoney(monthAov);
+
+      const firstDay = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const dayMap = {};
+      monthOrders.forEach(o => {
+        const d = calendarOrderDate(o);
+        if (!dayMap[d]) dayMap[d] = { count: 0, revenue: 0 };
+        dayMap[d].count += 1;
+        dayMap[d].revenue += Number(o.price) || 0;
+      });
+      const maxRevenue = Math.max(0, ...Object.values(dayMap).map(x => x.revenue));
+      let cells = '';
+      for (let i = 0; i < 42; i++) {
+        const day = i - firstDay + 1;
+        if (day < 1 || day > daysInMonth) {
+          cells += `<div class="min-h-[76px] md:min-h-[96px] rounded-xl border border-white/[0.035] bg-black/10"></div>`;
+          continue;
+        }
+        const dateStr = calendarLocalISO(new Date(year, month, day));
+        const stats = dayMap[dateStr] || { count: 0, revenue: 0 };
+        const isSelected = dateStr === operationsCalendarSelectedDate;
+        const isToday = dateStr === calendarLocalISO(today);
+        const high = stats.count > 0 && maxRevenue > 0 && stats.revenue >= maxRevenue * 0.75;
+        const baseClass = isSelected ? 'border-cyan-400 bg-cyan-500/15 ring-1 ring-cyan-400/40' : (stats.count ? (high ? 'border-emerald-400/35 bg-emerald-500/[0.09]' : 'border-cyan-400/20 bg-cyan-500/[0.06] hover:bg-cyan-500/[0.12]') : 'border-white/[0.07] bg-white/[0.02] hover:bg-white/[0.05]');
+        cells += `<button type="button" onclick="calendarSelectDate('${dateStr}')" class="min-w-0 min-h-[76px] md:min-h-[96px] rounded-xl border ${baseClass} p-1.5 md:p-2 text-left transition flex flex-col gap-1.5">
+          <span class="flex items-center justify-between"><span class="text-xs font-semibold ${isToday ? 'text-cyan-300' : 'text-slate-300'}">${day}</span>${isToday ? '<span class="text-[9px] text-cyan-300">今天</span>' : ''}</span>
+          ${stats.count ? `<span class="text-[10px] md:text-xs font-semibold ${high ? 'text-emerald-300' : 'text-cyan-300'} leading-tight">${calendarMoney(stats.revenue)}</span><span class="text-[10px] text-slate-400">${stats.count} 筆訂單</span>` : `<span class="text-[10px] text-slate-600 mt-1">—</span>`}
+        </button>`;
+      }
+      grid.innerHTML = cells;
+
+      const selectedDate = operationsCalendarSelectedDate;
+      const dayOrders = filtered.filter(o => calendarOrderDate(o) === selectedDate).sort((a,b) => String(a.code || '').localeCompare(String(b.code || ''), 'zh-Hant'));
+      const dayRevenue = dayOrders.reduce((sum, o) => sum + (Number(o.price) || 0), 0);
+      document.getElementById('ops-calendar-detail-title').innerText = `${selectedDate} 出貨訂單`;
+      document.getElementById('ops-calendar-detail-caption').innerText = `${activeChannel === 'ALL' ? '全部通路' : activeChannel}｜${dayOrders.length} 筆訂單`;
+      document.getElementById('ops-calendar-detail-total').innerText = calendarMoney(dayRevenue);
+      const tbody = document.getElementById('ops-calendar-detail-tbody');
+      if (!dayOrders.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-500">這一天沒有符合條件的已出貨訂單</td></tr>`;
+      } else {
+        tbody.innerHTML = dayOrders.map(o => `<tr class="border-b border-white/[0.05] hover:bg-white/[0.025]"><td class="p-3 font-mono text-cyan-300">${escapeOrderHtml(o.code || '-')}</td><td class="p-3">${escapeOrderHtml(o.channel || '未指定通路')}</td><td class="p-3">${escapeOrderHtml(o.customer || '-')}</td><td class="p-3 text-right font-semibold text-white">${calendarMoney(o.price)}</td><td class="p-3">${escapeOrderHtml(o.payment_status || o.paymentStatus || '未收款')}</td><td class="p-3 text-right"><button type="button" onclick="editOrderDirect('${escapeOrderHtml(o.id)}')" class="text-cyan-300 hover:text-cyan-200">查看訂單</button></td></tr>`).join('');
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
     function getRate(channelName) {
       const c = DB_CHANNELS.find(x => x.name === channelName);
       return c ? c.rate / 100 : 0;
     }
 
     function showTab(tab) {
-      ['orders', 'reconciliation', 'payments', 'service', 'dashboard', 'inventory', 'channels'].forEach(t => {
+      ['orders', 'calendar', 'reconciliation', 'payments', 'service', 'dashboard', 'inventory', 'channels'].forEach(t => {
         document.getElementById(`page-${t}`).classList.add('hidden');
         const btn = document.getElementById(`tab-btn-${t}`);
         if (btn) {
@@ -2239,6 +2402,7 @@
       }
 
       if (tab === 'orders') renderOrdersTable();
+      if (tab === 'calendar') renderOperationsCalendar();
       if (tab === 'reconciliation') renderReconTable();
       if (tab === 'payments') renderPaymentsTable();
       if (tab === 'service') renderServiceTable();
@@ -4551,6 +4715,7 @@ ${err?.message || err}`);
 
     function refreshAllViews() {
       renderOrdersTable();
+      renderOperationsCalendar();
       renderReconTable();
       renderPaymentsTable();
       renderServiceTable();
@@ -4567,7 +4732,7 @@ ${err?.message || err}`);
         initCustomerTrackView(trackParam.trim());
       } else {
         loadDataFromCloud();
-        showTab('inventory');
+        showTab('calendar');
         switchInvSubtab('supplier');
       }
     });
