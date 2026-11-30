@@ -3704,7 +3704,7 @@ ${err?.message || err}`);
       renderReconTable();
     }
 
-    function toggleCheckAllRecon(master) { document.querySelectorAll('.recon-cb').forEach(cb => cb.checked = master.checked); }
+    function toggleCheckAllRecon(master) { document.querySelectorAll('#recon-unbilled-tbody .recon-cb').forEach(cb => cb.checked = master.checked); updateReconSelectedTotal(); }
 
     async function applySameInvoice() {
       const checkedBoxes = document.querySelectorAll('.recon-cb:checked');
