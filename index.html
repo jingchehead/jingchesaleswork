@@ -4087,20 +4087,58 @@ ${err?.message || err}`);
       }
     }
 
-    function recalculateOrderTotalFromItems() {
-      let sum = 0;
-      document.querySelectorAll('.order-item-row').forEach(row => {
-        const uPrice = parseFloat(row.querySelector('.item-unit-price')?.value) || 0;
-        const qty = parseInt(row.querySelector('.item-qty')?.value) || 0;
-        const sub = uPrice * qty;
-        row.querySelector('.item-subtotal').value = sub;
-        sum += sub;
+    // 訂單商品查找索引：避免 SKU 欄位每輸入一個字，就逐筆掃描整份商品主檔。
+    let ORDER_PRODUCT_LOOKUP = null;
+    function buildOrderProductLookup() {
+      const bySku = new Map();
+      const byModel = new Map();
+      (Array.isArray(DB_PRODUCTS) ? DB_PRODUCTS : []).forEach(p => {
+        const sku = String(p.sku || '').trim().toLowerCase();
+        const model = String(p.model || '').trim().toLowerCase();
+        if (sku && !bySku.has(sku)) bySku.set(sku, p);
+        if (model && !byModel.has(model)) byModel.set(model, p);
       });
-      document.getElementById('form-o-price').value = sum;
+      ORDER_PRODUCT_LOOKUP = { bySku, byModel };
+      return ORDER_PRODUCT_LOOKUP;
+    }
+    function findOrderProductBySkuOrModel(value) {
+      const key = String(value || '').trim().toLowerCase();
+      if (!key) return null;
+      const lookup = ORDER_PRODUCT_LOOKUP || buildOrderProductLookup();
+      return lookup.bySku.get(key) || lookup.byModel.get(key) || null;
+    }
+
+    // 只更新本次變動列的小計，再加總列上快取的小計，避免反覆查詢每個欄位。
+    function recalculateOrderTotalFromItems(changedRow = null) {
+      const container = document.getElementById('form-o-items-container');
+      if (!container) return;
+      if (changedRow) {
+        const price = parseFloat(changedRow.querySelector('.item-unit-price')?.value) || 0;
+        const qty = parseInt(changedRow.querySelector('.item-qty')?.value, 10) || 0;
+        const subtotal = price * qty;
+        const subtotalEl = changedRow.querySelector('.item-subtotal');
+        if (subtotalEl) subtotalEl.value = subtotal;
+        changedRow.dataset.orderSubtotal = String(subtotal);
+      } else {
+        // 初始化、刪除品項或整筆載入時才完整同步所有列。
+        Array.from(container.children).forEach(row => {
+          const price = parseFloat(row.querySelector('.item-unit-price')?.value) || 0;
+          const qty = parseInt(row.querySelector('.item-qty')?.value, 10) || 0;
+          const subtotal = price * qty;
+          const subtotalEl = row.querySelector('.item-subtotal');
+          if (subtotalEl) subtotalEl.value = subtotal;
+          row.dataset.orderSubtotal = String(subtotal);
+        });
+      }
+      let sum = 0;
+      Array.from(container.children).forEach(row => { sum += Number(row.dataset.orderSubtotal || 0); });
+      const totalEl = document.getElementById('form-o-price');
+      if (totalEl) totalEl.value = sum;
     }
 
     function addOrderItemRow(prefill = null) {
       const container = document.getElementById('form-o-items-container');
+      if (!ORDER_PRODUCT_LOOKUP) buildOrderProductLookup();
       const row = document.createElement('div');
       row.className = 'order-item-row bg-black/30 p-2.5 rounded-xl border border-white/10 space-y-2';
       let opts = DB_PRODUCTS.map(p => `<option value="${p.id}" data-price="${p.price || 0}" ${prefill && (prefill.productId === p.id || prefill.productId === p.sku) ? 'selected' : ''}>${p.name} (${p.sku})</option>`).join('');
@@ -4140,18 +4178,12 @@ ${err?.message || err}`);
       const qtyEl = row.querySelector('.item-qty');
 
       skuInputEl.addEventListener('input', () => {
-        const q = skuInputEl.value.trim().toLowerCase();
-        if (!q) return;
-        const matched = DB_PRODUCTS.find(p =>
-          (p.sku && p.sku.toLowerCase() === q) ||
-          (p.model && p.model.toLowerCase() === q)
-        );
-        if (matched) {
-          selEl.value = matched.id;
-          prodNameEl.value = matched.name || '';
-          if (matched.price !== undefined) priceEl.value = matched.price;
-          recalculateOrderTotalFromItems();
-        }
+        const matched = findOrderProductBySkuOrModel(skuInputEl.value);
+        if (!matched) return;
+        selEl.value = matched.id;
+        prodNameEl.value = matched.name || '';
+        if (matched.price !== undefined) priceEl.value = matched.price;
+        recalculateOrderTotalFromItems(row);
       });
 
       selEl.addEventListener('change', () => {
@@ -4161,15 +4193,17 @@ ${err?.message || err}`);
           prodNameEl.value = found.name || '';
           if (found.price !== undefined) priceEl.value = found.price;
         }
-        recalculateOrderTotalFromItems();
+        recalculateOrderTotalFromItems(row);
       });
 
-      priceEl.addEventListener('input', recalculateOrderTotalFromItems);
-      qtyEl.addEventListener('input', recalculateOrderTotalFromItems);
+      priceEl.addEventListener('input', () => recalculateOrderTotalFromItems(row));
+      qtyEl.addEventListener('input', () => recalculateOrderTotalFromItems(row));
       recalculateOrderTotalFromItems();
     }
 
     function openCreateOrderModal(orderToEdit = null) {
+      ORDER_PRODUCT_LOOKUP = null;
+      buildOrderProductLookup();
       document.getElementById('form-o-channel').innerHTML = DB_CHANNELS.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
       const container = document.getElementById('form-o-items-container');
       container.innerHTML = '';
