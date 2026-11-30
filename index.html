@@ -134,7 +134,7 @@
       max-width: 100%;
       background: #ffffff;
       color: #000000;
-      padding: 3mm 2mm;
+      padding: 2mm 1.5mm;
       font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
       box-sizing: border-box;
       margin: 0 auto;
@@ -2080,11 +2080,62 @@
 
     function triggerThermalPrint() {
       const slipEl = document.getElementById('thermal-slip-area');
-      const printWin = window.open('', '_blank', 'width=320,height=600');
-      if (!printWin || !slipEl) return window.print();
+      if (!slipEl) return alert('找不到出貨明細預覽內容，請重新開啟出貨明細。');
+
+      const printWin = window.open('', '_blank', 'width=420,height=720');
+      if (!printWin) {
+        alert('瀏覽器阻擋了列印視窗，請允許此網站開啟彈出式視窗後再試一次。');
+        return;
+      }
+
+      // 複製主系統目前已載入的樣式表，讓預覽與列印使用相同的 Tailwind 與自訂 CSS。
+      const sharedStyles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+        .map(node => node.outerHTML).join('\n');
+
+      // 列印只調整紙張與內容寬度，不另行重建字級、間距或欄位樣式。
+      const printOverrides = `
+        @page { size: 57mm auto; margin: 0; }
+        html, body {
+          width: 48mm !important; min-width: 48mm !important; max-width: 48mm !important;
+          margin: 0 !important; padding: 0 !important;
+          background: #fff !important; color: #000 !important;
+          -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        }
+        body > *:not(#modal-print-slip) { display: block !important; }
+        body > #thermal-slip-area { display: block !important; }
+        #thermal-slip-area {
+          display: block !important; width: 48mm !important; max-width: 48mm !important;
+          margin: 0 !important; padding: 2mm 1.5mm !important;
+          box-sizing: border-box !important; background: #fff !important; color: #000 !important;
+          font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif !important;
+        }
+        #thermal-slip-area, #thermal-slip-area * { box-sizing: border-box; }
+        #thermal-slip-area .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #thermal-qr-box img, #thermal-qr-box canvas { display: block; margin: 0 auto; }
+      `;
+
       printWin.document.open();
-      printWin.document.write(`<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8"><title>57mm 出貨明細單</title><style>@page{size:57mm auto;margin:0;}html,body{margin:0;padding:0;width:48mm;background:#fff;color:#000;font-family:"Noto Sans TC",sans-serif;}.thermal-slip-57mm{width:48mm;padding:2mm 1.5mm;margin:0 auto;box-sizing:border-box;}.text-center{text-align:center;}.flex{display:flex;}.justify-between{justify-content:space-between;}.items-start{align-items:flex-start;}.flex-1{flex:1;}.gap-2{gap:4px;}.font-bold{font-weight:700;}.font-semibold{font-weight:600;}.font-medium{font-weight:500;}.font-mono{font-family:ui-monospace,monospace;}.whitespace-nowrap{white-space:nowrap;}.break-words{word-break:break-word;}.border-b-2{border-bottom:2px solid #000;}.border-b{border-bottom:1px solid #000;}.border-t{border-top:1px solid #000;}.border-dashed{border-style:dashed;}.border-dotted{border-style:dotted;}.border-black{border-color:#000;}.border-neutral-400{border-color:#999;}.pb-1{padding-bottom:3px;}.pb-2{padding-bottom:6px;}.pt-2\.5{padding-top:8px;}.mb-1\.5{margin-bottom:4px;}.mb-2{margin-bottom:6px;}.mb-2\.5{margin-bottom:8px;}.mt-0\.5{margin-top:2px;}.mt-1{margin-top:3px;}.mt-2{margin-top:6px;}.my-1{margin-top:4px;margin-bottom:4px;}.space-y-1>*+*{margin-top:3px;}.space-y-1\.5>*+*{margin-top:4px;}.text-\[15px\]{font-size:15px;}.text-\[11px\]{font-size:11px;}.text-\[10px\]{font-size:10px;}.text-\[9px\]{font-size:9px;}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}.max-w-\[32mm\]{max-width:26mm;}#thermal-qr-box img,#thermal-qr-box canvas{margin:0 auto;display:block;}</style></head><body>${slipEl.outerHTML}<script>window.onload=function(){setTimeout(function(){window.print();window.close();},180);};<\/script></body></html>`);
+      printWin.document.write(`<!DOCTYPE html>
+        <html lang="zh-TW"><head><meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>出貨明細單</title>${sharedStyles}<style>${printOverrides}</style></head>
+        <body>${slipEl.outerHTML}</body></html>`);
       printWin.document.close();
+
+      // 等待字型、樣式與 QR 圖片完成載入後再開啟列印，避免預覽內容尚未完成就印出。
+      const waitForPrintReady = () => {
+        const images = Array.from(printWin.document.images);
+        const imageReady = Promise.all(images.map(img => img.complete ? Promise.resolve() : new Promise(resolve => {
+          img.onload = resolve; img.onerror = resolve;
+        })));
+        const fontsReady = printWin.document.fonts?.ready || Promise.resolve();
+        Promise.all([imageReady, fontsReady]).then(() => {
+          printWin.focus();
+          printWin.print();
+        });
+      };
+      if (printWin.document.readyState === 'complete') waitForPrintReady();
+      else printWin.addEventListener('load', waitForPrintReady, { once: true });
     }
 
     async function loadDataFromCloud() {
@@ -4087,58 +4138,20 @@ ${err?.message || err}`);
       }
     }
 
-    // 訂單商品查找索引：避免 SKU 欄位每輸入一個字，就逐筆掃描整份商品主檔。
-    let ORDER_PRODUCT_LOOKUP = null;
-    function buildOrderProductLookup() {
-      const bySku = new Map();
-      const byModel = new Map();
-      (Array.isArray(DB_PRODUCTS) ? DB_PRODUCTS : []).forEach(p => {
-        const sku = String(p.sku || '').trim().toLowerCase();
-        const model = String(p.model || '').trim().toLowerCase();
-        if (sku && !bySku.has(sku)) bySku.set(sku, p);
-        if (model && !byModel.has(model)) byModel.set(model, p);
-      });
-      ORDER_PRODUCT_LOOKUP = { bySku, byModel };
-      return ORDER_PRODUCT_LOOKUP;
-    }
-    function findOrderProductBySkuOrModel(value) {
-      const key = String(value || '').trim().toLowerCase();
-      if (!key) return null;
-      const lookup = ORDER_PRODUCT_LOOKUP || buildOrderProductLookup();
-      return lookup.bySku.get(key) || lookup.byModel.get(key) || null;
-    }
-
-    // 只更新本次變動列的小計，再加總列上快取的小計，避免反覆查詢每個欄位。
-    function recalculateOrderTotalFromItems(changedRow = null) {
-      const container = document.getElementById('form-o-items-container');
-      if (!container) return;
-      if (changedRow) {
-        const price = parseFloat(changedRow.querySelector('.item-unit-price')?.value) || 0;
-        const qty = parseInt(changedRow.querySelector('.item-qty')?.value, 10) || 0;
-        const subtotal = price * qty;
-        const subtotalEl = changedRow.querySelector('.item-subtotal');
-        if (subtotalEl) subtotalEl.value = subtotal;
-        changedRow.dataset.orderSubtotal = String(subtotal);
-      } else {
-        // 初始化、刪除品項或整筆載入時才完整同步所有列。
-        Array.from(container.children).forEach(row => {
-          const price = parseFloat(row.querySelector('.item-unit-price')?.value) || 0;
-          const qty = parseInt(row.querySelector('.item-qty')?.value, 10) || 0;
-          const subtotal = price * qty;
-          const subtotalEl = row.querySelector('.item-subtotal');
-          if (subtotalEl) subtotalEl.value = subtotal;
-          row.dataset.orderSubtotal = String(subtotal);
-        });
-      }
+    function recalculateOrderTotalFromItems() {
       let sum = 0;
-      Array.from(container.children).forEach(row => { sum += Number(row.dataset.orderSubtotal || 0); });
-      const totalEl = document.getElementById('form-o-price');
-      if (totalEl) totalEl.value = sum;
+      document.querySelectorAll('.order-item-row').forEach(row => {
+        const uPrice = parseFloat(row.querySelector('.item-unit-price')?.value) || 0;
+        const qty = parseInt(row.querySelector('.item-qty')?.value) || 0;
+        const sub = uPrice * qty;
+        row.querySelector('.item-subtotal').value = sub;
+        sum += sub;
+      });
+      document.getElementById('form-o-price').value = sum;
     }
 
     function addOrderItemRow(prefill = null) {
       const container = document.getElementById('form-o-items-container');
-      if (!ORDER_PRODUCT_LOOKUP) buildOrderProductLookup();
       const row = document.createElement('div');
       row.className = 'order-item-row bg-black/30 p-2.5 rounded-xl border border-white/10 space-y-2';
       let opts = DB_PRODUCTS.map(p => `<option value="${p.id}" data-price="${p.price || 0}" ${prefill && (prefill.productId === p.id || prefill.productId === p.sku) ? 'selected' : ''}>${p.name} (${p.sku})</option>`).join('');
@@ -4178,12 +4191,18 @@ ${err?.message || err}`);
       const qtyEl = row.querySelector('.item-qty');
 
       skuInputEl.addEventListener('input', () => {
-        const matched = findOrderProductBySkuOrModel(skuInputEl.value);
-        if (!matched) return;
-        selEl.value = matched.id;
-        prodNameEl.value = matched.name || '';
-        if (matched.price !== undefined) priceEl.value = matched.price;
-        recalculateOrderTotalFromItems(row);
+        const q = skuInputEl.value.trim().toLowerCase();
+        if (!q) return;
+        const matched = DB_PRODUCTS.find(p =>
+          (p.sku && p.sku.toLowerCase() === q) ||
+          (p.model && p.model.toLowerCase() === q)
+        );
+        if (matched) {
+          selEl.value = matched.id;
+          prodNameEl.value = matched.name || '';
+          if (matched.price !== undefined) priceEl.value = matched.price;
+          recalculateOrderTotalFromItems();
+        }
       });
 
       selEl.addEventListener('change', () => {
@@ -4193,17 +4212,15 @@ ${err?.message || err}`);
           prodNameEl.value = found.name || '';
           if (found.price !== undefined) priceEl.value = found.price;
         }
-        recalculateOrderTotalFromItems(row);
+        recalculateOrderTotalFromItems();
       });
 
-      priceEl.addEventListener('input', () => recalculateOrderTotalFromItems(row));
-      qtyEl.addEventListener('input', () => recalculateOrderTotalFromItems(row));
+      priceEl.addEventListener('input', recalculateOrderTotalFromItems);
+      qtyEl.addEventListener('input', recalculateOrderTotalFromItems);
       recalculateOrderTotalFromItems();
     }
 
     function openCreateOrderModal(orderToEdit = null) {
-      ORDER_PRODUCT_LOOKUP = null;
-      buildOrderProductLookup();
       document.getElementById('form-o-channel').innerHTML = DB_CHANNELS.map(c => `<option value="${c.name}">${c.name}</option>`).join('');
       const container = document.getElementById('form-o-items-container');
       container.innerHTML = '';
