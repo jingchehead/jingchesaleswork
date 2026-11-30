@@ -1904,23 +1904,64 @@
       renderCarrierSelectOptions(targetSelectId, cleanName);
     }
 
+    // 統一紙本出貨單與 QR 掃碼頁的商品名稱解析規則。
+    // 新訂單優先使用訂單當下保存的商品名稱快照；舊訂單再依商品 ID / SKU / 型號查主檔。
+    function findOrderItemProduct(item, products = DB_PRODUCTS) {
+      if (!item) return null;
+      const productId = String(item.productId || item.product_id || item.productID || '');
+      const sku = String(item.sku || item.productSku || item.product_sku || '');
+      const model = String(item.model || item.productModel || item.product_model || '');
+      return (products || []).find(p =>
+        (productId && String(p.id) === productId) ||
+        (sku && String(p.sku || '') === sku) ||
+        (model && String(p.model || '') === model)
+      ) || null;
+    }
+
+    function getOrderItemDisplayName(item, products = DB_PRODUCTS) {
+      const snapshotName = item && (item.productName || item.product_name || item.name);
+      if (snapshotName && String(snapshotName).trim()) return String(snapshotName).trim();
+      const product = findOrderItemProduct(item, products);
+      return product && (product.name || product.product_name)
+        ? String(product.name || product.product_name)
+        : (item && (item.sku || item.productId || item.product_id))
+          ? `商品資料待確認（${item.sku || item.productId || item.product_id}）`
+          : '商品名稱未建檔';
+    }
+
+    function escapeOrderHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
     async function initCustomerTrackView(trackOrderId) {
       document.getElementById('erp-app-shell').classList.add('hidden');
       document.getElementById('customer-qr-view').classList.remove('hidden');
       lucide.createIcons();
 
       try {
-        const { data: oData } = await supabaseClient.from('orders').select('*').eq('id', trackOrderId).maybeSingle();
+        const { data: oData, error: orderError } = await supabaseClient.from('orders').select('*').eq('id', trackOrderId).maybeSingle();
+        if (orderError) throw orderError;
         let order = oData;
         if (!order) {
-          const { data: oByCode } = await supabaseClient.from('orders').select('*').eq('code', trackOrderId).maybeSingle();
+          const { data: oByCode, error: codeError } = await supabaseClient.from('orders').select('*').eq('code', trackOrderId).maybeSingle();
+          if (codeError) throw codeError;
           order = oByCode;
         }
-        document.getElementById('qr-view-loading').classList.add('hidden');
         if (!order) {
+          document.getElementById('qr-view-loading').classList.add('hidden');
           document.getElementById('qr-view-error').classList.remove('hidden');
           return;
         }
+
+        // QR 公開查詢頁不會執行後台 loadDataFromCloud()，因此必須自行取得商品主檔。
+        // 若公開讀取 products 被 RLS 擋下，新訂單仍可用 items 內的商品名稱快照正常顯示。
+        let qrProducts = [];
+        const { data: productRows, error: productError } = await supabaseClient.from('products').select('*');
+        if (!productError && Array.isArray(productRows)) qrProducts = productRows;
+
+        document.getElementById('qr-view-loading').classList.add('hidden');
         const todayStr = new Date().toISOString().split('T')[0];
         document.getElementById('qr-order-code').innerText = order.code || '-';
         document.getElementById('qr-ship-date').innerText = order.ship_date || order.shipDate || todayStr;
@@ -1929,14 +1970,18 @@
         const items = Array.isArray(order.items) ? order.items : [];
         document.getElementById('qr-items-list').innerHTML = items.length > 0
           ? items.map(it => {
-              const p = DB_PRODUCTS.find(x => x.id === it.productId || x.sku === it.productId) || { name: '訂購商品' };
-              return `<div class="py-2.5 flex justify-between items-center text-xs"><span class="text-white font-medium pr-3">${p.name}</span><span class="font-mono font-bold text-sky-300 whitespace-nowrap">× ${it.qty || 1}</span></div>`;
+              const productName = getOrderItemDisplayName(it, qrProducts);
+              return `<div class="py-2.5 flex justify-between items-center text-xs"><span class="text-white font-medium pr-3">${escapeOrderHtml(productName)}</span><span class="font-mono font-bold text-sky-300 whitespace-nowrap">× ${Number(it.qty) || 1}</span></div>`;
             }).join('')
           : '<div class="py-3 text-xs text-slate-400 text-center">無商品明細資料</div>';
 
+        if (productError && items.some(it => !(it.productName || it.product_name || it.name))) {
+          console.warn('QR 頁面無法讀取 products 主檔，將使用訂單商品名稱快照或識別碼顯示：', productError);
+        }
         document.getElementById('qr-view-content').classList.remove('hidden');
         lucide.createIcons();
       } catch (err) {
+        console.error('QR 訂單查詢失敗：', err);
         document.getElementById('qr-view-loading').classList.add('hidden');
         document.getElementById('qr-view-error').classList.remove('hidden');
       }
@@ -1967,10 +2012,10 @@
       const items = Array.isArray(o.items) ? o.items : [];
       itemsContainer.innerHTML = items.length > 0
         ? items.map(it => {
-            const p = DB_PRODUCTS.find(x => x.id === it.productId || x.sku === it.productId) || { name: '訂購商品' };
-            const qty = it.qty || 1;
-            plainItemsLines.push(`• ${p.name} x ${qty}`);
-            return `<div class="flex justify-between items-start gap-2 border-b border-dotted border-neutral-400 pb-1 last:border-0"><span class="font-medium break-words flex-1">${p.name}</span><span class="font-mono font-bold whitespace-nowrap">x${qty}</span></div>`;
+            const productName = getOrderItemDisplayName(it, DB_PRODUCTS);
+            const qty = Number(it.qty) || 1;
+            plainItemsLines.push(`• ${productName} x ${qty}`);
+            return `<div class="flex justify-between items-start gap-2 border-b border-dotted border-neutral-400 pb-1 last:border-0"><span class="font-medium break-words flex-1">${escapeOrderHtml(productName)}</span><span class="font-mono font-bold whitespace-nowrap">x${qty}</span></div>`;
           }).join('')
         : '<div class="text-neutral-600">無商品明細</div>';
 
@@ -4024,10 +4069,15 @@
       document.querySelectorAll('.order-item-row').forEach(r => {
         const pid = r.querySelector('.item-prod').value;
         const skuOrModel = r.querySelector('.item-sku-model')?.value.trim() || '';
-        const prodName = r.querySelector('.item-prod-name')?.value.trim() || '';
+        const enteredName = r.querySelector('.item-prod-name')?.value.trim() || '';
+        const product = DB_PRODUCTS.find(p => String(p.id) === String(pid) || (skuOrModel && (String(p.sku || '') === skuOrModel || String(p.model || '') === skuOrModel)));
+        const prodName = enteredName || (product && product.name) || '';
+        const sku = skuOrModel || (product && product.sku) || '';
+        const model = (product && product.model) || skuOrModel || '';
         const qty = parseInt(r.querySelector('.item-qty').value) || 1;
         const unitPrice = parseFloat(r.querySelector('.item-unit-price')?.value) || 0;
-        items.push({ productId: pid, sku: skuOrModel, productName: prodName, qty, unitPrice });
+        // 把商品名稱與 SKU 寫入訂單明細快照，日後即使商品主檔改名，紙本與 QR 仍顯示下單當時品名。
+        items.push({ productId: pid, sku, model, productName: prodName, qty, unitPrice });
       });
 
       if (editId) {
