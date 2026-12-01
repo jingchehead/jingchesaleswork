@@ -3155,26 +3155,68 @@
 
     async function saveEditInvProduct() {
       const id = document.getElementById('edit-inv-prd-id').value;
-      const p = DB_PRODUCTS.find(x => x.id === id);
-      if (!p) return;
-      p.name = document.getElementById('edit-inv-prd-name').value.trim();
-      p.sku = document.getElementById('edit-inv-prd-sku').value.trim().toUpperCase();
-      p.model = document.getElementById('edit-inv-prd-model').value.trim();
-      p.purchaseCost = Number(document.getElementById('edit-inv-prd-pcost').value) || 0;
-      p.salesCost = Number(document.getElementById('edit-inv-prd-scost').value) || 0;
-      p.cost = p.salesCost;
-      p.price = Number(document.getElementById('edit-inv-prd-price').value) || 0;
-      p.mainStock = Number(document.getElementById('edit-inv-prd-main').value) || 0;
-      p.consignStock = Number(document.getElementById('edit-inv-prd-consign').value) || 0;
-      p.status = document.getElementById('edit-inv-prd-active').checked ? 'active' : 'inactive';
+      const p = DB_PRODUCTS.find(x => String(x.id) === String(id));
+      if (!p) return alert('找不到要修改的產品資料，請重新整理後再試。');
+
+      // 先讀取表單內容，不先改動畫面中的 DB_PRODUCTS；必須確認雲端寫入成功後才更新本機資料。
+      const next = {
+        name: document.getElementById('edit-inv-prd-name').value.trim(),
+        sku: document.getElementById('edit-inv-prd-sku').value.trim().toUpperCase(),
+        model: document.getElementById('edit-inv-prd-model').value.trim(),
+        purchaseCost: Number(document.getElementById('edit-inv-prd-pcost').value) || 0,
+        salesCost: Number(document.getElementById('edit-inv-prd-scost').value) || 0,
+        price: Number(document.getElementById('edit-inv-prd-price').value) || 0,
+        mainStock: Number(document.getElementById('edit-inv-prd-main').value) || 0,
+        consignStock: Number(document.getElementById('edit-inv-prd-consign').value) || 0,
+        status: document.getElementById('edit-inv-prd-active').checked ? 'active' : 'inactive'
+      };
+      next.cost = next.salesCost;
+
+      if (!next.name || !next.sku) return alert('請填寫產品名稱與 SKU 貨號。');
+      if (!Number.isFinite(next.mainStock) || !Number.isFinite(next.consignStock)) {
+        return alert('總倉與寄倉庫存必須是有效數字。');
+      }
+
+      const saveBtn = document.querySelector('#modal-edit-inv-product button[onclick="saveEditInvProduct()"]');
+      const originalText = saveBtn ? saveBtn.textContent : '';
+      if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '正在寫入雲端…'; }
 
       try {
-        await supabaseClient.from('products').update({ sku: p.sku, name: p.name, cost: p.cost }).eq('id', p.id);
-      } catch (_) {}
+        // main_stock / consign_stock 是本系統既有調撥流程使用的 Supabase 欄位。
+        // 先前版本只更新 sku/name/cost，完全沒有將雙倉庫存寫回資料庫。
+        const { data: savedRow, error } = await supabaseClient
+          .from('products')
+          .update({
+            sku: next.sku,
+            name: next.name,
+            cost: next.cost,
+            main_stock: next.mainStock,
+            consign_stock: next.consignStock
+          })
+          .eq('id', p.id)
+          .select('id, sku, main_stock, consign_stock')
+          .maybeSingle();
 
-      closeEditInvProductModal();
-      renderInvProductTable();
-      alert(`已更新「${p.sku}」主檔與雙倉庫存！`);
+        if (error) throw error;
+        if (!savedRow) throw new Error('資料庫沒有回傳更新後的商品資料，可能是商品 ID 不符或資料列權限限制。');
+
+        // 再比對資料庫實際回傳值，避免畫面顯示成功但雲端數量不一致。
+        const savedMain = Number(savedRow.main_stock);
+        const savedConsign = Number(savedRow.consign_stock);
+        if (savedMain !== next.mainStock || savedConsign !== next.consignStock) {
+          throw new Error(`雲端回傳庫存與輸入值不一致（總倉：${savedMain}、寄倉：${savedConsign}），請重新讀取資料確認。`);
+        }
+
+        Object.assign(p, next);
+        closeEditInvProductModal();
+        renderInvProductTable();
+        alert(`已成功更新「${p.sku}」主檔與雙倉庫存，雲端數量已確認。`);
+      } catch (err) {
+        console.error('更新產品主檔／雙倉庫存失敗：', err);
+        alert('更新失敗，資料未顯示為成功：' + (err.message || String(err)));
+      } finally {
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = originalText || '儲存修改'; }
+      }
     }
 
     async function deleteInvProduct(id) {
