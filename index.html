@@ -2386,8 +2386,13 @@
           .from('stock_transfers')
           .select('*')
           .order('transfer_date', { ascending: false })
-          .order('created_at', { ascending: false });
-        if (!trfErr && Array.isArray(trfData)) {
+          .order('doc_no', { ascending: false });
+        if (trfErr) {
+          console.error('讀取 Supabase stock_transfers 失敗：', trfErr.message);
+          if (trfErr.code !== '42P01') {
+            alert('讀取調撥單紀錄失敗，請確認資料庫權限：' + trfErr.message);
+          }
+        } else if (Array.isArray(trfData)) {
           DB_STOCK_TRANSFERS = trfData.map(r => ({
             id: r.id,
             docNo: r.doc_no,
@@ -2401,8 +2406,6 @@
             totalQty: Number(r.total_qty) || 0,
             remark: r.remark || ''
           }));
-        } else if (trfErr && trfErr.code !== '42P01') {
-          console.warn('讀取 Supabase stock_transfers 失敗：', trfErr.message);
         }
 
         const { data: pData } = await supabaseClient.from('products').select('*');
@@ -3752,12 +3755,51 @@
       return `${prefix}${String(maxSeq + 1).padStart(3, '0')}`;
     }
 
-    function updateInvTransferDocPreview() {
+    async function fetchNextTransferDocNoFromCloud(dateStr) {
+      const cleanDate = String(dateStr || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
+      const prefix = `TRF-${cleanDate}-`;
+      let maxSeq = 0;
+
+      // 先比對本地快取
+      DB_STOCK_TRANSFERS.forEach(r => {
+        if (String(r.docNo || '').startsWith(prefix)) {
+          const m = String(r.docNo).match(/-(\d+)$/);
+          if (m) {
+            const n = parseInt(m[1], 10);
+            if (!Number.isNaN(n) && n > maxSeq) maxSeq = n;
+          }
+        }
+      });
+
+      // 再向 Supabase 查詢當日最大流水號，防止撞號
+      const { data, error } = await supabaseClient
+        .from('stock_transfers')
+        .select('doc_no')
+        .like('doc_no', `${prefix}%`);
+      if (!error && Array.isArray(data)) {
+        data.forEach(row => {
+          const m = String(row.doc_no || '').match(/-(\d+)$/);
+          if (m) {
+            const n = parseInt(m[1], 10);
+            if (!Number.isNaN(n) && n > maxSeq) maxSeq = n;
+          }
+        });
+      }
+      return `${prefix}${String(maxSeq + 1).padStart(3, '0')}`;
+    }
+
+    async function updateInvTransferDocPreview() {
       const dateEl = document.getElementById('invTrfDate');
       const today = dateEl?.value || new Date().toISOString().slice(0, 10);
       if (dateEl && !dateEl.value) dateEl.value = today;
       const docPreview = document.getElementById('invTrfDocNoPreview');
-      if (docPreview) docPreview.textContent = `單號：${getNextTransferDocNo(today)}`;
+      if (docPreview) {
+        docPreview.textContent = `單號：${getNextTransferDocNo(today)}`;
+        try {
+          const latestDocNo = await fetchNextTransferDocNoFromCloud(today);
+          docPreview.textContent = `單號：${latestDocNo}`;
+        } catch (_) {}
+      }
     }
 
     function toggleInvTransferVendorField() {
@@ -3862,7 +3904,7 @@
         ? (vendorSel?.selectedOptions?.[0]?.dataset?.name || vendorSel?.selectedOptions?.[0]?.text || '')
         : null;
       const remark = document.getElementById('invTrfRemark').value.trim();
-      const docNo = getNextTransferDocNo(transferDate);
+      let docNo = await fetchNextTransferDocNoFromCloud(transferDate);
 
       const items = [];
       for (const tr of document.querySelectorAll('#invTransferRowsBody .inv-trf-row')) {
@@ -3886,7 +3928,7 @@
 
       try {
         if (btn) { btn.disabled = true; btn.textContent = '過帳中...'; }
-        const { error } = await supabaseClient.rpc('execute_stock_transfer', {
+        let { error } = await supabaseClient.rpc('execute_stock_transfer', {
           p_doc_no: docNo,
           p_transfer_date: transferDate,
           p_transfer_type: transferType,
@@ -3895,6 +3937,22 @@
           p_items: items,
           p_remark: remark || null
         });
+        if (error && String(error.message || '').includes('duplicate key')) {
+          const m = docNo.match(/^(TRF-\d+-)(\d+)$/);
+          if (m) {
+            docNo = `${m[1]}${String(parseInt(m[2], 10) + 1).padStart(3, '0')}`;
+            const retryRes = await supabaseClient.rpc('execute_stock_transfer', {
+              p_doc_no: docNo,
+              p_transfer_date: transferDate,
+              p_transfer_type: transferType,
+              p_vendor_id: vendorId,
+              p_vendor_name: vendorName,
+              p_items: items,
+              p_remark: remark || null
+            });
+            error = retryRes.error;
+          }
+        }
         if (error) throw error;
 
         await loadDataFromCloud();
