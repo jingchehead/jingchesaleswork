@@ -1351,10 +1351,78 @@
                     <th class="p-2.5 text-left">調撥品項</th>
                     <th class="p-2.5 text-right">總數量</th>
                     <th class="p-2.5 text-left">備註</th>
+                    <th class="p-2.5 text-center">操作</th>
                   </tr>
                 </thead>
                 <tbody id="invTransferHistoryBody" class="divide-y divide-white/[0.06]"></tbody>
               </table>
+            </div>
+          </div>
+
+          <!-- 調撥單修正視窗 -->
+          <div id="invTransferEditModal" class="hidden fixed inset-0 z-[105] bg-black/75 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto">
+            <div class="max-w-4xl mx-auto my-4 apple-card rounded-2xl border border-white/10 shadow-2xl">
+              <div class="p-5 border-b border-white/10 flex justify-between items-center gap-3">
+                <div>
+                  <h3 class="text-base font-bold text-white">修正調撥單</h3>
+                  <p id="invTrfEditDocLabel" class="text-xs text-slate-400 mt-1"></p>
+                </div>
+                <button type="button" onclick="closeInvTransferEditModal()" class="text-slate-400 hover:text-white text-xl">✕</button>
+              </div>
+              <form id="invTransferEditForm" onsubmit="saveInvTransferEdit(event)" class="p-5 space-y-4 text-xs">
+                <input type="hidden" id="invTrfEditDocNo">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div>
+                    <label class="block text-slate-300 mb-1">調撥日期 *</label>
+                    <input type="date" id="invTrfEditDate" required class="w-full apple-input p-2.5 font-mono">
+                  </div>
+                  <div>
+                    <label class="block text-slate-300 mb-1">調撥類型 *</label>
+                    <select id="invTrfEditType" onchange="toggleInvTransferEditVendorField()" class="w-full apple-input p-2.5">
+                      <option value="consign_to_main">寄倉調撥至總倉（寄倉 − ／總倉 ＋）</option>
+                      <option value="return_to_vendor">調回供應商（總倉 −）</option>
+                    </select>
+                  </div>
+                  <div id="invTrfEditVendorBox" class="hidden">
+                    <label class="block text-slate-300 mb-1">調回供應商 *</label>
+                    <select id="invTrfEditVendorSelect" class="w-full apple-input p-2.5"></select>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                  <div>
+                    <h4 class="font-bold text-white">調撥商品明細</h4>
+                    <p class="text-[11px] text-slate-400">儲存後會自動回沖舊調撥庫存並套用新調撥庫存異動</p>
+                  </div>
+                  <button type="button" onclick="addInvTransferEditRow()" class="apple-btn-secondary px-3 py-1.5 rounded-lg text-sky-300">＋ 新增品項</button>
+                </div>
+
+                <div class="overflow-x-auto">
+                  <table class="w-full min-w-[680px] text-xs">
+                    <thead class="text-slate-400 border-b border-white/10">
+                      <tr>
+                        <th class="p-2 text-center w-10">#</th>
+                        <th class="p-2 text-left">型號</th>
+                        <th class="p-2 text-left">SKU</th>
+                        <th class="p-2 text-left">產品名稱</th>
+                        <th class="p-2 text-right w-28">調撥數量 *</th>
+                        <th class="p-2 text-center w-10"></th>
+                      </tr>
+                    </thead>
+                    <tbody id="invTrfEditRowsBody" class="divide-y divide-white/[0.06]"></tbody>
+                  </table>
+                </div>
+
+                <div>
+                  <label class="block text-slate-300 mb-1">備註</label>
+                  <input type="text" id="invTrfEditRemark" class="w-full apple-input p-2.5" placeholder="輸入調撥原因或說明...">
+                </div>
+
+                <div class="flex justify-end gap-2 border-t border-white/10 pt-3">
+                  <button type="button" onclick="closeInvTransferEditModal()" class="apple-btn-secondary px-4 py-2 rounded-xl">取消</button>
+                  <button type="submit" id="invTrfEditSaveBtn" class="apple-btn-primary px-5 py-2 rounded-xl text-white font-semibold">儲存修正</button>
+                </div>
+              </form>
             </div>
           </div>
         </div>
@@ -3849,7 +3917,7 @@
       if (!tbody) return;
 
       if (!DB_STOCK_TRANSFERS.length) {
-        tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-400">尚無調撥單紀錄</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="p-4 text-center text-slate-400">尚無調撥單紀錄</td></tr>';
         return;
       }
 
@@ -3864,6 +3932,7 @@
         const itemsText = (Array.isArray(r.items) ? r.items : [])
           .map(it => `${invEditEscape(it.name || it.sku || it.model || '商品')} × ${Number(it.qty || 0)}`)
           .join('、');
+        const safeDocNo = String(r.docNo || '').replace(/'/g, "\\'");
 
         return `
           <tr>
@@ -3874,9 +3943,268 @@
             <td class="p-2.5">${itemsText || '—'}</td>
             <td class="p-2.5 text-right font-mono text-white">${Number(r.totalQty || 0).toLocaleString()}</td>
             <td class="p-2.5 text-slate-300">${invEditEscape(r.remark || '—')}</td>
+            <td class="p-2.5 text-center whitespace-nowrap space-x-1">
+              <button type="button" onclick="openInvTransferEditModal('${safeDocNo}')" class="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-400/20">修正</button>
+              <button type="button" onclick="deleteStockTransfer('${safeDocNo}')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-400/20">刪除</button>
+            </td>
           </tr>
         `;
       }).join('');
+    }
+
+    function findMatchedProductForTransfer(item = {}) {
+      const pid = String(item.productId || '').trim();
+      const sku = String(item.sku || '').trim().toUpperCase();
+      const model = String(item.model || '').trim().toLowerCase();
+      const name = String(item.name || '').trim();
+      return DB_PRODUCTS.find(p =>
+        (pid && String(p.id) === pid) ||
+        (sku && String(p.sku || '').trim().toUpperCase() === sku) ||
+        (model && String(p.model || '').trim().toLowerCase() === model) ||
+        (name && String(p.name || '').trim() === name)
+      ) || null;
+    }
+
+    async function applyTransferStockDelta(transferType, items = [], direction = 1, docNo = '', remark = '') {
+      const mult = direction >= 0 ? 1 : -1;
+      for (const it of (Array.isArray(items) ? items : [])) {
+        const qty = Number(it.qty || 0);
+        if (!qty) continue;
+        const prod = findMatchedProductForTransfer(it);
+        if (!prod) continue;
+
+        const beforeConsign = Number(prod.consignStock ?? prod.consign_stock ?? 0);
+        const beforeMain = Number(prod.mainStock ?? prod.main_stock ?? 0);
+
+        if (transferType === 'consign_to_main') {
+          const deltaConsign = -qty * mult;
+          const deltaMain = qty * mult;
+          const afterConsign = beforeConsign + deltaConsign;
+          const afterMain = beforeMain + deltaMain;
+
+          const { error: pErr } = await supabaseClient
+            .from('products')
+            .update({ consign_stock: afterConsign, main_stock: afterMain })
+            .eq('id', prod.id);
+          if (pErr) throw pErr;
+
+          prod.consignStock = afterConsign;
+          prod.mainStock = afterMain;
+
+          await supabaseClient.from('inventory_movements').insert([
+            {
+              doc_no: docNo,
+              product_id: String(prod.id),
+              product_name: prod.name,
+              warehouse: '寄售倉',
+              movement_type: 'transfer',
+              qty_delta: deltaConsign,
+              before_qty: beforeConsign,
+              after_qty: afterConsign,
+              reason: remark || (mult > 0 ? '寄倉調撥至總倉' : '調撥單修正/刪除回沖寄售倉')
+            },
+            {
+              doc_no: docNo,
+              product_id: String(prod.id),
+              product_name: prod.name,
+              warehouse: '總倉',
+              movement_type: 'transfer',
+              qty_delta: deltaMain,
+              before_qty: beforeMain,
+              after_qty: afterMain,
+              reason: remark || (mult > 0 ? '寄倉調撥至總倉' : '調撥單修正/刪除回沖總倉')
+            }
+          ]);
+        } else {
+          const deltaMain = -qty * mult;
+          const afterMain = beforeMain + deltaMain;
+
+          const { error: pErr } = await supabaseClient
+            .from('products')
+            .update({ main_stock: afterMain })
+            .eq('id', prod.id);
+          if (pErr) throw pErr;
+
+          prod.mainStock = afterMain;
+
+          await supabaseClient.from('inventory_movements').insert([
+            {
+              doc_no: docNo,
+              product_id: String(prod.id),
+              product_name: prod.name,
+              warehouse: '總倉',
+              movement_type: 'transfer',
+              qty_delta: deltaMain,
+              before_qty: beforeMain,
+              after_qty: afterMain,
+              reason: remark || (mult > 0 ? '總倉調回供應商' : '調撥單修正/刪除回沖總倉')
+            }
+          ]);
+        }
+      }
+    }
+
+    function toggleInvTransferEditVendorField() {
+      const typeEl = document.getElementById('invTrfEditType');
+      const boxEl = document.getElementById('invTrfEditVendorBox');
+      if (!typeEl || !boxEl) return;
+      boxEl.classList.toggle('hidden', typeEl.value !== 'return_to_vendor');
+    }
+
+    function addInvTransferEditRow(prefill = {}) {
+      const tbody = document.getElementById('invTrfEditRowsBody');
+      if (!tbody) return;
+      const idx = tbody.children.length + 1;
+      const tr = document.createElement('tr');
+      tr.className = 'inv-trf-edit-row';
+      tr.dataset.productId = prefill.productId || '';
+      tr.innerHTML = `
+        <td class="p-2 text-center font-mono text-slate-400 inv-trf-edit-idx">${idx}</td>
+        <td class="p-2"><input type="text" class="w-full apple-input p-1.5 font-mono inv-trf-edit-model" placeholder="型號" value="${invEditEscape(prefill.model || '')}"></td>
+        <td class="p-2"><input type="text" class="w-full apple-input p-1.5 font-mono uppercase inv-trf-edit-sku" placeholder="SKU" value="${invEditEscape(prefill.sku || '')}"></td>
+        <td class="p-2"><input type="text" class="w-full apple-input p-1.5 inv-trf-edit-name" placeholder="產品名稱" value="${invEditEscape(prefill.name || '')}"></td>
+        <td class="p-2"><input type="number" min="1" step="any" required class="w-full apple-input p-1.5 font-mono text-right inv-trf-edit-qty" value="${prefill.qty ?? 1}"></td>
+        <td class="p-2 text-center"><button type="button" class="text-rose-400 hover:text-rose-300 inv-trf-edit-del">✕</button></td>
+      `;
+      tr.querySelector('.inv-trf-edit-del').addEventListener('click', () => {
+        if (tbody.children.length > 1) {
+          tr.remove();
+          Array.from(tbody.querySelectorAll('.inv-trf-edit-idx')).forEach((td, i) => { td.textContent = i + 1; });
+        }
+      });
+      tbody.appendChild(tr);
+    }
+
+    function openInvTransferEditModal(docNo) {
+      const rec = DB_STOCK_TRANSFERS.find(r => r.docNo === docNo);
+      if (!rec) return alert('找不到指定的調撥單資料');
+
+      document.getElementById('invTrfEditDocNo').value = rec.docNo;
+      document.getElementById('invTrfEditDocLabel').textContent = `調撥單號：${rec.docNo}`;
+      document.getElementById('invTrfEditDate').value = rec.transferDate || '';
+      document.getElementById('invTrfEditType').value = rec.transferType || 'consign_to_main';
+      document.getElementById('invTrfEditRemark').value = rec.remark || '';
+
+      const vSel = document.getElementById('invTrfEditVendorSelect');
+      if (vSel) {
+        vSel.innerHTML = '<option value="">請選擇供應商</option>' + DB_SUPPLIERS.map(s =>
+          `<option value="${String(s.id)}" data-name="${String(s.companyName || '').replace(/"/g, '&quot;')}">${invEditEscape(s.companyName)} (${invEditEscape(s.taxId || '無統編')})</option>`
+        ).join('');
+        if (rec.vendorId && DB_SUPPLIERS.some(s => String(s.id) === String(rec.vendorId))) {
+          vSel.value = String(rec.vendorId);
+        } else if (rec.vendorName) {
+          const matchedOpt = Array.from(vSel.options).find(o => (o.dataset.name || o.text) === rec.vendorName);
+          if (matchedOpt) vSel.value = matchedOpt.value;
+        }
+      }
+      toggleInvTransferEditVendorField();
+
+      const tbody = document.getElementById('invTrfEditRowsBody');
+      tbody.innerHTML = '';
+      const list = Array.isArray(rec.items) && rec.items.length ? rec.items : [{}];
+      list.forEach(it => addInvTransferEditRow(it));
+
+      document.getElementById('invTransferEditModal').classList.remove('hidden');
+    }
+
+    function closeInvTransferEditModal() {
+      document.getElementById('invTransferEditModal')?.classList.add('hidden');
+    }
+
+    async function saveInvTransferEdit(e) {
+      e.preventDefault();
+      const docNo = document.getElementById('invTrfEditDocNo').value;
+      const oldRec = DB_STOCK_TRANSFERS.find(r => r.docNo === docNo);
+      if (!oldRec) return;
+
+      const transferDate = document.getElementById('invTrfEditDate').value;
+      const transferType = document.getElementById('invTrfEditType').value;
+      const vSel = document.getElementById('invTrfEditVendorSelect');
+      const vendorId = transferType === 'return_to_vendor' ? (vSel?.value || null) : null;
+      const vendorName = transferType === 'return_to_vendor'
+        ? (vSel?.selectedOptions?.[0]?.dataset?.name || vSel?.selectedOptions?.[0]?.text || null)
+        : null;
+      const remark = document.getElementById('invTrfEditRemark').value.trim();
+
+      if (transferType === 'return_to_vendor' && !vendorName) {
+        return alert('請選擇要調回的供應商');
+      }
+
+      const newItems = [];
+      let totalQty = 0;
+      for (const tr of document.querySelectorAll('#invTrfEditRowsBody .inv-trf-edit-row')) {
+        const model = tr.querySelector('.inv-trf-edit-model').value.trim();
+        const sku = tr.querySelector('.inv-trf-edit-sku').value.trim().toUpperCase();
+        const name = tr.querySelector('.inv-trf-edit-name').value.trim();
+        const qty = Number(tr.querySelector('.inv-trf-edit-qty').value);
+        if (!sku && !model && !name) continue;
+        if (!qty || qty <= 0) return alert('調撥數量必須大於 0');
+        newItems.push({ productId: tr.dataset.productId || null, model, sku, name, qty });
+        totalQty += qty;
+      }
+      if (!newItems.length) return alert('請至少保留一筆調撥商品明細');
+
+      const srcWh = transferType === 'consign_to_main' ? '寄售倉' : '總倉';
+      const tgtWh = transferType === 'consign_to_main' ? '總倉' : (vendorName || '供應商');
+
+      const btn = document.getElementById('invTrfEditSaveBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '儲存中...'; }
+      try {
+        // 先回沖原調撥單的庫存異動，再套用新調撥單的庫存異動
+        await applyTransferStockDelta(oldRec.transferType, oldRec.items, -1, docNo, `修正回沖原調撥單（${docNo}）`);
+        await applyTransferStockDelta(transferType, newItems, 1, docNo, remark || `修正後調撥（${docNo}）`);
+
+        const { error } = await supabaseClient
+          .from('stock_transfers')
+          .update({
+            transfer_date: transferDate,
+            transfer_type: transferType,
+            source_warehouse: srcWh,
+            target_warehouse: tgtWh,
+            vendor_id: vendorId,
+            vendor_name: vendorName,
+            items: newItems,
+            total_qty: totalQty,
+            remark: remark || null
+          })
+          .eq('doc_no', docNo);
+        if (error) throw error;
+
+        await loadDataFromCloud();
+        renderInvProductTable();
+        renderInvTransferHistory();
+        updateInvBadges();
+        closeInvTransferEditModal();
+        alert(`調撥單「${docNo}」已修正並更新庫存！`);
+      } catch (err) {
+        alert('修正調撥單失敗：' + (err.message || err));
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '儲存修正'; }
+      }
+    }
+
+    async function deleteStockTransfer(docNo) {
+      const rec = DB_STOCK_TRANSFERS.find(r => r.docNo === docNo);
+      if (!rec) return;
+      if (!confirm(`確定要刪除調撥單「${docNo}」嗎？系統將自動回沖對應倉別庫存。`)) return;
+
+      try {
+        await applyTransferStockDelta(rec.transferType, rec.items, -1, docNo, `刪除調撥單回沖（${docNo}）`);
+
+        const { error } = await supabaseClient
+          .from('stock_transfers')
+          .delete()
+          .eq('doc_no', docNo);
+        if (error) throw error;
+
+        await loadDataFromCloud();
+        renderInvProductTable();
+        renderInvTransferHistory();
+        updateInvBadges();
+        alert(`調撥單「${docNo}」已刪除並回沖庫存！`);
+      } catch (err) {
+        alert('刪除調撥單失敗：' + (err.message || err));
+      }
     }
 
     function updateInvBadges() {
