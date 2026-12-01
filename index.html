@@ -4508,26 +4508,16 @@
     async function deleteOrder(id) {
       const o = DB_ORDERS.find(x => String(x.id) === String(id));
       if (!o) return alert('找不到要刪除的訂單，請重新整理後再試。');
-      if (!confirm(`確定要永久刪除訂單【${o.code || id}】嗎？\n若此訂單已出貨，系統會先將商品數量補回「總倉」再刪除訂單。`)) return;
+      if (!confirm(`確定要永久刪除訂單【${o.code || id}】嗎？\n若此訂單已出貨，系統會在同一個資料庫交易內先將商品數量補回「總倉」再刪除訂單。`)) return;
 
       try {
-        // 只有「已出貨」訂單曾經透過出貨流程扣過總倉庫存，刪除前必須先回補。
-        // 待出貨、未出貨取消、已退貨等狀態不可再次回補，避免庫存重複增加。
-        if (o.status === '已出貨') {
-          const { error: mvErr } = await supabaseClient.rpc('apply_order_stock_movement', {
-            p_order_id: String(o.id),
-            p_doc_no: String(o.code || ''),
-            p_action: 'return',
-            p_reason: `刪除已出貨訂單，回補總倉庫存（${o.channel || '未指定通路'}）`
-          });
-          if (mvErr) throw mvErr;
-        }
-
-        const { error: deleteErr } = await supabaseClient
-          .from('orders')
-          .delete()
-          .eq('id', o.id);
+        // 回補與刪除由資料庫同一交易完成；若重複送出，訂單已不存在，不會再次加庫存。
+        const { data: deleteResult, error: deleteErr } = await supabaseClient.rpc('delete_order_with_stock_return', {
+          p_order_id: String(o.id),
+          p_reason: `刪除已出貨訂單，回補總倉庫存（${o.channel || '未指定通路'}）`
+        });
         if (deleteErr) throw deleteErr;
+        if (!deleteResult || deleteResult.ok !== true) throw new Error((deleteResult && deleteResult.message) || '資料庫未確認訂單刪除成功');
 
         DB_ORDERS = DB_ORDERS.filter(x => String(x.id) !== String(id));
         await loadDataFromCloud();
@@ -4539,7 +4529,7 @@
           : `訂單【${o.code}】已刪除。此訂單未曾扣除庫存，因此未執行庫存回補。`);
       } catch (err) {
         console.error('刪除訂單／庫存回補失敗：', err);
-        alert('刪除失敗，請先確認訂單與庫存資料：' + (err.message || String(err)));
+        alert('刪除失敗，庫存與訂單未完成同步：' + (err.message || String(err)) + '\n請先確認 Supabase 已執行配套 SQL。');
       }
     }
 
@@ -5393,7 +5383,8 @@ ${err?.message || err}`);
       });
 
       if (editId) {
-        const orig = DB_ORDERS.find(x => x.id === editId);
+        const orig = DB_ORDERS.find(x => String(x.id) === String(editId));
+        if (!orig) return alert('找不到原訂單資料，請重新整理後再修改，避免庫存差額計算錯誤。');
         const invoiceNo = document.getElementById('form-o-invoice-no').value.trim();
         const updatePayload = { channel, code, customer, phone, address, price, items, invoice_no: invoiceNo };
         if (existingStatus === '已出貨' || existingStatus === '已退貨') {
@@ -5401,13 +5392,27 @@ ${err?.message || err}`);
           const carrier = document.getElementById('form-o-carrier').value;
           const tracking = document.getElementById('form-o-tracking').value.trim();
           updatePayload.ship_date = sDate; updatePayload.carrier = carrier; updatePayload.tracking_code = tracking;
-          if (orig) { orig.shipDate = sDate; orig.carrier = carrier; orig.trackingCode = tracking; }
         }
-        await supabaseClient.from('orders').update(updatePayload).eq('id', editId);
-        if (orig) Object.assign(orig, updatePayload);
-        closeCreateOrderModal();
-        renderOrdersTable();
-        alert(`訂單【${code}】已成功修正並同步雲端！`);
+        try {
+          // 由資料庫在同一個交易內鎖定訂單、計算已出貨明細差額、調整總倉並更新訂單，避免前端重複執行。
+          const { data: saveResult, error: saveErr } = await supabaseClient.rpc('save_order_with_stock_adjustment', {
+            p_order_id: String(editId),
+            p_update: updatePayload,
+            p_reason: `修改已出貨訂單明細，依商品數量差額調整總倉庫存（${channel || '未指定通路'}）`
+          });
+          if (saveErr) throw saveErr;
+          if (!saveResult || saveResult.ok !== true) throw new Error((saveResult && saveResult.message) || '資料庫未確認訂單更新成功');
+          await loadDataFromCloud();
+          closeCreateOrderModal();
+          renderOrdersTable();
+          renderInvProductTable();
+          updateInvBadges();
+          const adjusted = Number(saveResult.adjusted_products) || 0;
+          alert(`訂單【${code}】已成功修正並同步雲端！${adjusted ? `\n已依數量差額調整 ${adjusted} 項商品的總倉庫存。` : '\n本次未產生已出貨商品的庫存差額。'}`);
+        } catch (err) {
+          console.error('修改訂單／庫存差額調整失敗：', err);
+          alert('訂單修改失敗，資料與庫存未完成同步：' + (err.message || String(err)) + '\n請先確認 Supabase 已執行配套 SQL。');
+        }
         return;
       }
 
