@@ -1255,94 +1255,6 @@
             </div>
           </div>
 
-          <!-- SUB-PANEL 5: 調撥單作業（寄倉 -> 總倉 / 調回供應商 + 備註 + 紀錄列表） -->
-          <div id="inv-panel-transfer" class="inv-sub-panel hidden space-y-6">
-            <form id="invTransferForm" onsubmit="submitInvTransfer(event)" class="space-y-5 text-xs">
-              <div class="apple-card p-5 rounded-2xl space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/10">
-                  <div>
-                    <h3 class="text-sm font-bold text-white">新增調撥單作業</h3>
-                    <p class="text-[11px] text-slate-400">支援「寄倉調撥至總倉」與「調回供應商」（寄倉與總倉皆允許為負數，過帳即寫入 Supabase 調撥紀錄與庫存流水帳）</p>
-                  </div>
-                  <span id="invTrfDocNoPreview" class="font-mono text-[11px] px-2.5 py-0.5 rounded bg-white/10 text-sky-300">單號：TRF-20261201-001</span>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <label class="block text-slate-300 mb-1">調撥日期 *</label>
-                    <input type="date" id="invTrfDate" onchange="updateInvTransferDocPreview()" class="w-full apple-input p-2.5 font-mono" required />
-                  </div>
-                  <div>
-                    <label class="block text-slate-300 mb-1">調撥功能類型 *</label>
-                    <select id="invTrfType" onchange="toggleInvTransferVendorField()" class="w-full apple-input p-2.5">
-                      <option value="consign_to_main">寄倉調撥至總倉（寄倉 − ／總倉 ＋）</option>
-                      <option value="return_to_vendor">調回供應商（總倉 − ／退回供應商）</option>
-                    </select>
-                  </div>
-                  <div id="invTrfVendorWrap" class="hidden">
-                    <label class="block text-slate-300 mb-1">退回供應商 *</label>
-                    <select id="invTrfVendorSelect" class="w-full apple-input p-2.5"></select>
-                  </div>
-                </div>
-
-                <div class="flex items-center justify-between pt-1">
-                  <h4 class="font-bold text-white">調撥商品明細</h4>
-                  <button type="button" onclick="addInvTransferRow()" class="apple-btn-secondary px-3 py-1.5 rounded-lg text-sky-300">＋ 新增明細列</button>
-                </div>
-
-                <div class="overflow-x-auto">
-                  <table class="w-full min-w-[760px] text-xs">
-                    <thead class="text-slate-400 border-b border-white/10">
-                      <tr>
-                        <th class="p-2 w-10 text-center">#</th>
-                        <th class="p-2 text-left">型號</th>
-                        <th class="p-2 text-left">SKU</th>
-                        <th class="p-2 text-left">產品名稱</th>
-                        <th class="p-2 text-center">現況（寄倉／總倉）</th>
-                        <th class="p-2 text-right w-32">調撥數量 *</th>
-                        <th class="p-2 w-10"></th>
-                      </tr>
-                    </thead>
-                    <tbody id="invTransferRowsBody" class="divide-y divide-white/[0.06]"></tbody>
-                  </table>
-                </div>
-
-                <div>
-                  <label class="block text-slate-300 mb-1">備註</label>
-                  <input type="text" id="invTrfRemark" placeholder="選填：輸入調撥原因、退貨單號或說明..." class="w-full apple-input p-2.5" />
-                </div>
-
-                <div class="flex justify-end gap-2.5 pt-2 border-t border-white/10">
-                  <button type="button" onclick="resetInvTransferForm()" class="apple-btn-secondary px-4 py-2 rounded-xl text-slate-300">重設</button>
-                  <button type="submit" id="invTrfSubmitBtn" class="apple-btn-primary px-6 py-2 rounded-xl text-white font-semibold">確認過帳調撥單</button>
-                </div>
-              </div>
-            </form>
-
-            <div class="apple-card p-5 rounded-2xl space-y-3">
-              <div class="flex items-center justify-between">
-                <h3 class="text-sm font-bold text-white">調撥單紀錄列表</h3>
-                <span id="invTrfCountLabel" class="text-[11px] text-slate-400 font-mono">共 0 筆</span>
-              </div>
-              <div class="overflow-x-auto">
-                <table class="w-full min-w-[820px] text-xs text-slate-300">
-                  <thead class="bg-white/[0.03] text-slate-400 border-b border-white/10">
-                    <tr>
-                      <th class="p-2.5 text-left">調撥單號</th>
-                      <th class="p-2.5 text-left">日期</th>
-                      <th class="p-2.5 text-left">調撥類型</th>
-                      <th class="p-2.5 text-left">來源 → 目的／供應商</th>
-                      <th class="p-2.5 text-left">調撥品項</th>
-                      <th class="p-2.5 text-right">總數量</th>
-                      <th class="p-2.5 text-left">備註</th>
-                    </tr>
-                  </thead>
-                  <tbody id="invTransferHistoryBody" class="divide-y divide-white/[0.06]"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
           <!-- 入庫單庫存異動稽核視窗 -->
           <div id="invStockInMovementModal" class="hidden fixed inset-0 z-[110] bg-black/75 backdrop-blur-sm p-3 sm:p-6 overflow-y-auto">
             <div class="max-w-5xl mx-auto my-4 apple-card rounded-2xl border border-white/10 shadow-2xl">
@@ -1358,6 +1270,95 @@
             </div>
           </div>
         </div>
+
+        <!-- SUB-PANEL 5: 調撥單作業（寄倉 -> 總倉 / 調回供應商 + 備註 + 紀錄列表） -->
+        <div id="inv-panel-transfer" class="inv-sub-panel hidden space-y-6">
+          <form id="invTransferForm" onsubmit="submitInvTransfer(event)" class="space-y-5 text-xs">
+            <div class="apple-card p-5 rounded-2xl space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/10">
+                <div>
+                  <h3 class="text-sm font-bold text-white">新增調撥單作業</h3>
+                  <p class="text-[11px] text-slate-400">支援「寄倉調撥至總倉」與「調回供應商」（寄倉與總倉皆允許為負數，過帳即寫入 Supabase 調撥紀錄與庫存流水帳）</p>
+                </div>
+                <span id="invTrfDocNoPreview" class="font-mono text-[11px] px-2.5 py-0.5 rounded bg-white/10 text-sky-300">單號：TRF-20261201-001</span>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label class="block text-slate-300 mb-1">調撥日期 *</label>
+                  <input type="date" id="invTrfDate" onchange="updateInvTransferDocPreview()" class="w-full apple-input p-2.5 font-mono" required />
+                </div>
+                <div>
+                  <label class="block text-slate-300 mb-1">調撥功能類型 *</label>
+                  <select id="invTrfType" onchange="toggleInvTransferVendorField()" class="w-full apple-input p-2.5">
+                    <option value="consign_to_main">寄倉調撥至總倉（寄倉 − ／總倉 ＋）</option>
+                    <option value="return_to_vendor">調回供應商（總倉 − ／退回供應商）</option>
+                  </select>
+                </div>
+                <div id="invTrfVendorWrap" class="hidden">
+                  <label class="block text-slate-300 mb-1">退回供應商 *</label>
+                  <select id="invTrfVendorSelect" class="w-full apple-input p-2.5"></select>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between pt-1">
+                <h4 class="font-bold text-white">調撥商品明細</h4>
+                <button type="button" onclick="addInvTransferRow()" class="apple-btn-secondary px-3 py-1.5 rounded-lg text-sky-300">＋ 新增明細列</button>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full min-w-[760px] text-xs">
+                  <thead class="text-slate-400 border-b border-white/10">
+                    <tr>
+                      <th class="p-2 w-10 text-center">#</th>
+                      <th class="p-2 text-left">型號</th>
+                      <th class="p-2 text-left">SKU</th>
+                      <th class="p-2 text-left">產品名稱</th>
+                      <th class="p-2 text-center">現況（寄倉／總倉）</th>
+                      <th class="p-2 text-right w-32">調撥數量 *</th>
+                      <th class="p-2 w-10"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="invTransferRowsBody" class="divide-y divide-white/[0.06]"></tbody>
+                </table>
+              </div>
+
+              <div>
+                <label class="block text-slate-300 mb-1">備註</label>
+                <input type="text" id="invTrfRemark" placeholder="選填：輸入調撥原因、退貨單號或說明..." class="w-full apple-input p-2.5" />
+              </div>
+
+              <div class="flex justify-end gap-2.5 pt-2 border-t border-white/10">
+                <button type="button" onclick="resetInvTransferForm()" class="apple-btn-secondary px-4 py-2 rounded-xl text-slate-300">重設</button>
+                <button type="submit" id="invTrfSubmitBtn" class="apple-btn-primary px-6 py-2 rounded-xl text-white font-semibold">確認過帳調撥單</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="apple-card p-5 rounded-2xl space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-white">調撥單紀錄列表</h3>
+              <span id="invTrfCountLabel" class="text-[11px] text-slate-400 font-mono">共 0 筆</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[820px] text-xs text-slate-300">
+                <thead class="bg-white/[0.03] text-slate-400 border-b border-white/10">
+                  <tr>
+                    <th class="p-2.5 text-left">調撥單號</th>
+                    <th class="p-2.5 text-left">日期</th>
+                    <th class="p-2.5 text-left">調撥類型</th>
+                    <th class="p-2.5 text-left">來源 → 目的／供應商</th>
+                    <th class="p-2.5 text-left">調撥品項</th>
+                    <th class="p-2.5 text-right">總數量</th>
+                    <th class="p-2.5 text-left">備註</th>
+                  </tr>
+                </thead>
+                <tbody id="invTransferHistoryBody" class="divide-y divide-white/[0.06]"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
       </section>
 
       <!-- TAB 7: CHANNELS -->
