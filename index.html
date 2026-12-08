@@ -2408,17 +2408,23 @@
           }));
         }
 
-        const { data: pData } = await supabaseClient.from('products').select('*');
-        if (pData && pData.length > 0) {
+        const { data: pData, error: pError } = await supabaseClient.from('products').select('*');
+        if (pError) throw pError;
+        if (Array.isArray(pData)) {
           DB_PRODUCTS = pData.map(p => ({
             ...p,
-            purchaseCost: p.purchaseCost ?? p.purchase_cost ?? p.cost ?? 0,
-            salesCost: p.salesCost ?? p.sales_cost ?? p.cost ?? 0,
-            price: p.price ?? ((p.cost || 0) * 2),
+            // Supabase 使用 snake_case；前端統一使用 camelCase，並保留舊欄位 cost 相容。
+            model: p.model ?? p.product_model ?? '',
+            barcode: p.barcode ?? '',
+            purchaseCost: Number(p.purchase_cost ?? p.purchaseCost ?? p.cost ?? 0),
+            salesCost: Number(p.sales_cost ?? p.salesCost ?? p.cost ?? 0),
+            cost: Number(p.cost ?? p.sales_cost ?? p.salesCost ?? 0),
+            price: Number(p.price ?? 0),
             category: p.category || '一般商品',
             supplier: p.supplier || p.supplier_name || '未指定供應商',
-            mainStock: Number(p.mainStock ?? p.main_stock ?? 0),
-            consignStock: Number(p.consignStock ?? p.consign_stock ?? 0),
+            defaultWarehouse: p.default_warehouse ?? p.defaultWarehouse ?? '總倉',
+            mainStock: Number(p.main_stock ?? p.mainStock ?? 0),
+            consignStock: Number(p.consign_stock ?? p.consignStock ?? 0),
             status: p.status || 'active'
           }));
         }
@@ -2928,10 +2934,51 @@
         updatedAt: new Date().toISOString().split('T')[0]
       };
 
-      DB_PRODUCTS.unshift(newPrd);
+      // 寫入完整商品欄位（含 model），確認 Supabase 成功後才更新前端列表。
+      const payload = {
+        id: newPrd.id,
+        sku: newPrd.sku,
+        model: newPrd.model,
+        barcode: newPrd.barcode,
+        name: newPrd.name,
+        cost: newPrd.cost,
+        purchase_cost: newPrd.purchaseCost,
+        sales_cost: newPrd.salesCost,
+        price: newPrd.price,
+        category: newPrd.category,
+        supplier: newPrd.supplier,
+        default_warehouse: newPrd.defaultWarehouse,
+        main_stock: 0,
+        consign_stock: 0,
+        status: newPrd.status
+      };
       try {
-        await supabaseClient.from('products').insert([{ id: newPrd.id, sku: newPrd.sku, name: newPrd.name, cost: newPrd.cost }]);
-      } catch (_) {}
+        const { data: savedRows, error } = await supabaseClient
+          .from('products')
+          .insert([payload])
+          .select('*');
+        if (error) throw error;
+        if (!savedRows || !savedRows.length) throw new Error('資料庫未回傳新增後的商品資料。');
+        const saved = savedRows[0];
+        DB_PRODUCTS.unshift({
+          ...saved,
+          model: saved.model ?? newPrd.model,
+          barcode: saved.barcode ?? newPrd.barcode,
+          purchaseCost: Number(saved.purchase_cost ?? newPrd.purchaseCost),
+          salesCost: Number(saved.sales_cost ?? newPrd.salesCost),
+          cost: Number(saved.cost ?? newPrd.cost),
+          price: Number(saved.price ?? newPrd.price),
+          category: saved.category ?? newPrd.category,
+          supplier: saved.supplier ?? newPrd.supplier,
+          defaultWarehouse: saved.default_warehouse ?? newPrd.defaultWarehouse,
+          mainStock: Number(saved.main_stock ?? 0),
+          consignStock: Number(saved.consign_stock ?? 0),
+          status: saved.status ?? newPrd.status
+        });
+      } catch (err) {
+        console.error('新增產品主檔寫入 Supabase 失敗：', err);
+        return alert('新增失敗，資料尚未寫入雲端：' + (err.message || String(err)));
+      }
 
       document.getElementById('invMasterProductForm').reset();
       setInvDefaultWh('總倉');
@@ -2967,73 +3014,51 @@
           if (!name || !skuRaw) return;
 
           const sku = skuRaw.toUpperCase();
-          const salesCost = Number(sCost) || Number(pCost) || 0;
-          const existing = DB_PRODUCTS.find(p => p.sku.toUpperCase() === sku);
+          const existing = DB_PRODUCTS.find(p => String(p.sku || '').toUpperCase() === sku);
           const id = existing ? existing.id : ('PRD-' + Date.now().toString().slice(-6) + idx);
-
-          if (existing) {
-            existing.name = name;
-            existing.model = model || existing.model;
-            existing.barcode = barcode || existing.barcode;
-            existing.purchaseCost = Number(pCost) || 0;
-            existing.salesCost = salesCost;
-            existing.cost = salesCost;
-            existing.price = Number(price) || 0;
-            existing.category = category || existing.category;
-            existing.supplier = supplier || existing.supplier;
-            existing.defaultWarehouse = wh === '寄售倉' ? '寄售倉' : '總倉';
-            existing.status = statusRaw === '停用' ? 'inactive' : 'active';
-          } else {
-            DB_PRODUCTS.unshift({
-              id,
-              sku,
-              model: model || '',
-              barcode: barcode || '',
-              name,
-              cost: salesCost,
-              purchaseCost: Number(pCost) || 0,
-              salesCost,
-              price: Number(price) || 0,
-              category: category || '電腦周邊配件',
-              supplier: supplier || (DB_SUPPLIERS[0]?.companyName || '未指定'),
-              defaultWarehouse: wh === '寄售倉' ? '寄售倉' : '總倉',
-              mainStock: 0,
-              consignStock: 0,
-              status: statusRaw === '停用' ? 'inactive' : 'active'
-            });
-          }
-
-          rowsToSave.push({
+          const purchaseCost = pCost === undefined || pCost === '' ? Number(existing?.purchaseCost ?? 0) : (Number(pCost) || 0);
+          const salesCost = sCost === undefined || sCost === '' ? Number(existing?.salesCost ?? existing?.cost ?? purchaseCost) : (Number(sCost) || 0);
+          const productPrice = price === undefined || price === '' ? Number(existing?.price ?? 0) : (Number(price) || 0);
+          const next = {
             id,
             sku,
+            model: model || existing?.model || '',
+            barcode: barcode || existing?.barcode || '',
             name,
-            cost: salesCost
-          });
+            cost: salesCost,
+            purchase_cost: purchaseCost,
+            sales_cost: salesCost,
+            price: productPrice,
+            category: category || existing?.category || '電腦周邊配件',
+            supplier: supplier || existing?.supplier || (DB_SUPPLIERS[0]?.companyName || '未指定'),
+            default_warehouse: wh ? (wh === '寄售倉' ? '寄售倉' : '總倉') : (existing?.defaultWarehouse || '總倉'),
+            main_stock: Number(existing?.mainStock ?? existing?.main_stock ?? 0),
+            consign_stock: Number(existing?.consignStock ?? existing?.consign_stock ?? 0),
+            status: statusRaw ? (statusRaw === '停用' ? 'inactive' : 'active') : (existing?.status || 'active')
+          };
+          rowsToSave.push(next);
           count++;
         });
 
         event.target.value = '';
+        if (!rowsToSave.length) return alert('沒有可匯入的有效商品資料。');
 
-        if (rowsToSave.length > 0) {
+        try {
           const dedupMap = new Map();
           rowsToSave.forEach(r => dedupMap.set(r.id, r));
           const uniqueRows = Array.from(dedupMap.values());
-
           const { error } = await supabaseClient
             .from('products')
             .upsert(uniqueRows, { onConflict: 'id' });
-
-          if (error) {
-            console.error('寫入 Supabase products 失敗：', error);
-            return alert('寫入 Supabase 失敗：' + error.message);
-          }
-
+          if (error) throw error;
           await loadDataFromCloud();
+          updateInvBadges();
+          switchInvSubtab('productList');
+          alert(`已匯入/更新 ${count} 筆產品主檔（包含產品型號 model）並同步至 Supabase！`);
+        } catch (err) {
+          console.error('匯入產品主檔寫入 Supabase 失敗：', err);
+          alert('匯入失敗，請確認資料庫欄位與權限：' + (err.message || String(err)));
         }
-
-        updateInvBadges();
-        switchInvSubtab('productList');
-        alert(`已匯入/更新 ${count} 筆產品主檔並同步至 Supabase！`);
       };
       reader.readAsText(file, 'UTF-8');
     }
@@ -3188,13 +3213,18 @@
           .from('products')
           .update({
             sku: next.sku,
+            model: next.model,
             name: next.name,
             cost: next.cost,
+            purchase_cost: next.purchaseCost,
+            sales_cost: next.salesCost,
+            price: next.price,
             main_stock: next.mainStock,
-            consign_stock: next.consignStock
+            consign_stock: next.consignStock,
+            status: next.status
           })
           .eq('id', p.id)
-          .select('id, sku, main_stock, consign_stock')
+          .select('*')
           .maybeSingle();
 
         if (error) throw error;
@@ -3207,10 +3237,19 @@
           throw new Error(`雲端回傳庫存與輸入值不一致（總倉：${savedMain}、寄倉：${savedConsign}），請重新讀取資料確認。`);
         }
 
-        Object.assign(p, next);
+        Object.assign(p, next, {
+          model: savedRow.model ?? next.model,
+          purchaseCost: Number(savedRow.purchase_cost ?? next.purchaseCost),
+          salesCost: Number(savedRow.sales_cost ?? next.salesCost),
+          cost: Number(savedRow.cost ?? next.cost),
+          price: Number(savedRow.price ?? next.price),
+          mainStock: Number(savedRow.main_stock ?? next.mainStock),
+          consignStock: Number(savedRow.consign_stock ?? next.consignStock),
+          status: savedRow.status ?? next.status
+        });
         closeEditInvProductModal();
         renderInvProductTable();
-        alert(`已成功更新「${p.sku}」主檔與雙倉庫存，雲端數量已確認。`);
+        alert(`已成功更新「${p.sku}」主檔（包含產品型號 model）、成本、售價與雙倉庫存，雲端資料已確認。`);
       } catch (err) {
         console.error('更新產品主檔／雙倉庫存失敗：', err);
         alert('更新失敗，資料未顯示為成功：' + (err.message || String(err)));
