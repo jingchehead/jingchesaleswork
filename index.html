@@ -1939,6 +1939,8 @@
     </div>
   </div>
 
+  <div 
+
   <div id="modal-channel" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
     <div class="apple-glass border border-white/15 rounded-3xl p-6 max-w-md w-full space-y-4">
       <h3 id="channel-modal-title" class="text-base font-bold text-white">新增銷售渠道與抽成比例</h3>
@@ -4729,6 +4731,7 @@ ${err?.message || err}`);
       renderReconTable();
     }
 
+    function toggleCheckAllRecon(master) { document.querySelectorAll('#recon-unbilled-tbody .recon-cb').forEach(cb => cb.checked = master.checked); updateReconSelectedTotal(); }
 
     async function applySameInvoice() {
       const checkedBoxes = document.querySelectorAll('.recon-cb:checked');
@@ -5541,7 +5544,7 @@ ${err?.message || err}`);
           const price = parseInt(priceStr) || 0;
           const qty = parseInt(qtyStr) || 1;
           const prod = DB_PRODUCTS.find(p => p.sku && p.sku.toLowerCase() === (sku || '').toLowerCase());
-          const items = prod ? [{ productId: prod.id, sku: prod.sku || '', model: prod.model || '', productName: prod.name || '', qty, unitPrice: prod.price || Math.round(price / qty) }] : [];
+          const items = prod ? [{ productId: prod.id, qty, unitPrice: prod.price || Math.round(price / qty) }] : [];
           const newO = {
             id: 'ORD-' + Date.now().toString().slice(-5) + i,
             channel: channel || 'PChome', code: code || 'IMP' + i, customer: customer || '匯入客戶',
