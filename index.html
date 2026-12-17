@@ -172,126 +172,8 @@
     ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 9999px; }
     ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.28); }
   </style>
-  <style id="auth-gate-styles">
-    #auth-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: linear-gradient(135deg, #0b1914 0%, #102a20 50%, #091410 100%);
-      padding: 20px;
-    }
-    #auth-overlay.hidden {
-      display: none !important;
-    }
-    .auth-card {
-      width: 100%;
-      max-width: 380px;
-      background: rgba(255, 255, 255, 0.08);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 18px;
-      padding: 32px 28px;
-      color: #fff;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
-    }
-    .auth-card h2 {
-      margin: 0 0 6px;
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: 0.5px;
-    }
-    .auth-card p {
-      margin: 0 0 22px;
-      font-size: 13px;
-      color: rgba(255, 255, 255, 0.72);
-    }
-    .auth-field {
-      margin-bottom: 14px;
-    }
-    .auth-field label {
-      display: block;
-      font-size: 12px;
-      margin-bottom: 6px;
-      color: rgba(255, 255, 255, 0.85);
-    }
-    .auth-field input {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 11px 13px;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      background: rgba(255, 255, 255, 0.1);
-      color: #fff;
-      font-size: 14px;
-      outline: none;
-    }
-    .auth-field input:focus {
-      border-color: #34d399;
-      background: rgba(255, 255, 255, 0.14);
-    }
-    .auth-btn {
-      width: 100%;
-      margin-top: 8px;
-      padding: 12px;
-      border: none;
-      border-radius: 10px;
-      background: #10b981;
-      color: #052e20;
-      font-size: 15px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: opacity 0.2s;
-    }
-    .auth-btn:hover { opacity: 0.92; }
-    .auth-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-    .auth-error {
-      margin-top: 12px;
-      font-size: 13px;
-      color: #fca5a5;
-      min-height: 18px;
-    }
-    #btn-logout {
-      position: fixed;
-      top: 14px;
-      right: 16px;
-      z-index: 9000;
-      padding: 7px 14px;
-      border-radius: 8px;
-      border: 1px solid rgba(16, 185, 129, 0.4);
-      background: rgba(255, 255, 255, 0.92);
-      color: #065f46;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-    }
-    #btn-logout:hover { background: #ecfdf5; }
-    #btn-logout.hidden { display: none !important; }
-  </style>
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-sky-500/30 selection:text-sky-200">
-  <div id="auth-overlay" class="hidden">
-    <form id="auth-form" class="auth-card">
-      <h2>京徹系統</h2>
-      <p>請輸入管理帳號密碼登入</p>
-      <div class="auth-field">
-        <label for="auth-email">Email</label>
-        <input id="auth-email" type="email" autocomplete="username" placeholder="name@example.com" required />
-      </div>
-      <div class="auth-field">
-        <label for="auth-password">密碼</label>
-        <input id="auth-password" type="password" autocomplete="current-password" placeholder="請輸入密碼" required />
-      </div>
-      <button id="auth-submit" class="auth-btn" type="submit">登入</button>
-      <div id="auth-error" class="auth-error"></div>
-    </form>
-  </div>
-
-  <button id="btn-logout" class="hidden" type="button">登出</button>
 
   <!-- CUSTOMER QR CODE TRACKING VIEW -->
   <div id="customer-qr-view" class="hidden min-h-screen flex flex-col items-center justify-center p-4">
@@ -2057,8 +1939,6 @@
     </div>
   </div>
 
-  <div 
-
   <div id="modal-channel" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
     <div class="apple-glass border border-white/15 rounded-3xl p-6 max-w-md w-full space-y-4">
       <h3 id="channel-modal-title" class="text-base font-bold text-white">新增銷售渠道與抽成比例</h3>
@@ -2306,17 +2186,25 @@
       lucide.createIcons();
 
       try {
-        const { data: order, error: orderError } = await supabaseClient.rpc('get_public_order_tracking', { p_track: trackOrderId });
+        const { data: oData, error: orderError } = await supabaseClient.from('orders').select('*').eq('id', trackOrderId).maybeSingle();
         if (orderError) throw orderError;
+        let order = oData;
+        if (!order) {
+          const { data: oByCode, error: codeError } = await supabaseClient.from('orders').select('*').eq('code', trackOrderId).maybeSingle();
+          if (codeError) throw codeError;
+          order = oByCode;
+        }
         if (!order) {
           document.getElementById('qr-view-loading').classList.add('hidden');
           document.getElementById('qr-view-error').classList.remove('hidden');
           return;
         }
 
-        // RLS 啟用後未登入訪客不會直接讀取 products 表，改用訂單 items 內的商品名稱快照顯示
-        const qrProducts = [];
-        const productError = null;
+        // QR 公開查詢頁不會執行後台 loadDataFromCloud()，因此必須自行取得商品主檔。
+        // 若公開讀取 products 被 RLS 擋下，新訂單仍可用 items 內的商品名稱快照正常顯示。
+        let qrProducts = [];
+        const { data: productRows, error: productError } = await supabaseClient.from('products').select('*');
+        if (!productError && Array.isArray(productRows)) qrProducts = productRows;
 
         document.getElementById('qr-view-loading').classList.add('hidden');
         const todayStr = new Date().toISOString().split('T')[0];
@@ -4841,7 +4729,6 @@ ${err?.message || err}`);
       renderReconTable();
     }
 
-    function toggleCheckAllRecon(master) { document.querySelectorAll('#recon-unbilled-tbody .recon-cb').forEach(cb => cb.checked = master.checked); updateReconSelectedTotal(); }
 
     async function applySameInvoice() {
       const checkedBoxes = document.querySelectorAll('.recon-cb:checked');
@@ -5654,7 +5541,7 @@ ${err?.message || err}`);
           const price = parseInt(priceStr) || 0;
           const qty = parseInt(qtyStr) || 1;
           const prod = DB_PRODUCTS.find(p => p.sku && p.sku.toLowerCase() === (sku || '').toLowerCase());
-          const items = prod ? [{ productId: prod.id, qty, unitPrice: prod.price || Math.round(price / qty) }] : [];
+          const items = prod ? [{ productId: prod.id, sku: prod.sku || '', model: prod.model || '', productName: prod.name || '', qty, unitPrice: prod.price || Math.round(price / qty) }] : [];
           const newO = {
             id: 'ORD-' + Date.now().toString().slice(-5) + i,
             channel: channel || 'PChome', code: code || 'IMP' + i, customer: customer || '匯入客戶',
@@ -5720,73 +5607,15 @@ ${err?.message || err}`);
       lucide.createIcons();
     }
 
-    async function initAuthGate() {
-      const overlay = document.getElementById('auth-overlay');
-      const logoutBtn = document.getElementById('btn-logout');
-      const form = document.getElementById('auth-form');
-      const emailInput = document.getElementById('auth-email');
-      const pwdInput = document.getElementById('auth-password');
-      const submitBtn = document.getElementById('auth-submit');
-      const errorBox = document.getElementById('auth-error');
-      const appShell = document.getElementById('erp-app-shell');
-
-      const enterApp = () => {
-        overlay.classList.add('hidden');
-        logoutBtn.classList.remove('hidden');
-        if (appShell) appShell.classList.remove('hidden');
-        loadDataFromCloud();
-        showTab('calendar');
-        switchInvSubtab('supplier');
-      };
-
-      // 檢查是否已有登入狀態（Supabase 預設將 session 存於 localStorage，關閉瀏覽器後仍維持登入）
-      const { data: { session } } = await supabaseClient.auth.getSession();
-      if (session) {
-        enterApp();
-      } else {
-        if (appShell) appShell.classList.add('hidden');
-        logoutBtn.classList.add('hidden');
-        overlay.classList.remove('hidden');
-      }
-
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        errorBox.textContent = '';
-        submitBtn.disabled = true;
-        submitBtn.textContent = '登入中...';
-
-        const { error } = await supabaseClient.auth.signInWithPassword({
-          email: emailInput.value.trim(),
-          password: pwdInput.value
-        });
-
-        submitBtn.disabled = false;
-        submitBtn.textContent = '登入';
-
-        if (error) {
-          errorBox.textContent = 'Email 或密碼錯誤，請再確認一次';
-          return;
-        }
-
-        pwdInput.value = '';
-        enterApp();
-      });
-
-      logoutBtn.addEventListener('click', async () => {
-        await supabaseClient.auth.signOut();
-        logoutBtn.classList.add('hidden');
-        if (appShell) appShell.classList.add('hidden');
-        overlay.classList.remove('hidden');
-      });
-    }
-
     window.addEventListener('DOMContentLoaded', () => {
       const params = new URLSearchParams(window.location.search);
       const trackParam = params.get('track');
       if (trackParam) {
         initCustomerTrackView(trackParam.trim());
       } else {
-        initAuthGate();
+        loadDataFromCloud();
+        showTab('calendar');
+        switchInvSubtab('supplier');
       }
     });
   </script>
