@@ -1,3 +1,507 @@
+
+Gemini
+新對話
+媒體庫
+已排定
+自訂
+
+顯示更多
+新增筆記本
+京徹系統登入規劃
+Type-C 光纖線優勢
+畫面文字修改
+影音傳輸修改
+京徹Type-C光纖線說明圖
+Type-C 光纖線架構圖
+產品形象主圖規劃
+規格文字修改
+文字修改修正
+光纖穿管施工圖
+光纖接頭規格圖
+筆電投放功能說明
+商務會議攝影提示詞
+京徹 Type-C 形象圖規劃
+圖片去線要求
+圖片去線需求
+京徹系統調撥單問題修復方案
+白綠科技風 UI 配色指南
+一、請以我提供的產品資料庫鍵檔code檔案，重新編立，在主檔資料庫列表先重新編列模組，除了本來的分類/供應商，進貨銷售成本，狀態等，需要新增：產品庫存明細（總倉數量、寄倉數量、總數量），後面有按健可點
+產品入庫身分改為單選
+保固卡設計排版規劃
+修改此圖請求
+防詐騙圖標設計
+搞笑中秋節賀卡設計
+中秋節的古老神話故事
+Split-Screen Computer Setup Comparison
+Immersive Sci-Fi Gaming Desk Setup
+現代高端零售店分線盒展示
+和 Gemini 的對話
+我要在我的京徹系統，規劃一個進去要填入帳號跟密碼，怎麼感覺chatgpt弄得很複雜，你能不能接受
+
+完全可以接手！而且看完了你上傳的兩份 PDF 對話紀錄和 index (17).html，我非常理解你為什麼覺得前面被 ChatGPT 弄得很複雜——他一直在重複盤點、確認表格狀態、跟你解釋資安觀念，卻沒有直接幫你把東西做出來。   
+規劃系統登入登入架構.pdf
++ 1
+
+你真正要的其實非常單純，就是：
+
+打開網頁先看到登入畫面（你跟另一位同仁共用同一組帳號密碼）。   
+規劃系統登入登入架構.pdf
++ 1
+
+關閉瀏覽器後維持登入，直到按「登出」才要重新輸入。   
+規劃系統登入登入架構.pdf
++ 1
+
+保留客戶掃描 QR Code 查出貨明細的功能，客戶不用登入就能看。   
+規劃系統登入登入架構.pdf
++ 1
+
+基本的資料庫鎖（RLS）：避免別人拿到網址或直接打 API 就把整張訂單表讀走。   
+規劃系統登入登入架構.pdf
++ 1
+
+不需要員工角色分級、不需要註冊頁面、也不需要再跟你來回確認十幾次表格狀態了。   
+規劃系統登入登入架構.pdf
+
+我已經把你的 index (17).html 看完了，其實只要 3 個步驟 就能搞定，而且你不用自己寫任何程式：   
+index (17).html
+
+步驟 1：在 Supabase 後台建那「一組共用帳號」
+打開你的 Supabase 專案。
+
+左側選單點 Authentication → Users → 右上角 Add user → Create new user。
+
+輸入你想用的 Email（當作登入帳號）和 Password（登入密碼），打勾 Auto Confirm User，按建立。
+
+（順手做）左側 Authentication → Providers → 確認 Email 是開啟的；再到 Authentication → Sign In / Providers（或 Settings）把 Allow new users to sign up（公開註冊）關掉，這樣就只有這組帳密能登入。
+
+步驟 2：在 Supabase SQL Editor 貼上「一段」保護 SQL
+我會給你 一整段可以直接複製貼上執行 的 SQL，一次把兩件事做完：
+
+把 9 張內部資料表鎖起來：orders、products、vendors、channels、services、stock_ins、stock_transfers、stock_in_adjustments、inventory_movements，設定成「只有登入的人（authenticated）才能讀寫」，未登入的匿名請求一律擋掉。   
+規劃系統登入登入架構 (1).pdf
+
+建立一支 QR Code 專用查詢函式（get_public_order_tracking）：這支函式只開放給客戶掃 QR Code 時，用「訂單 ID 或單號」查出該筆訂單的單號、出貨日期、狀態、品名與數量，不會暴露客戶電話、地址、其他人的訂單或內部成本。   
+規劃系統登入登入架構.pdf
++ 2
+
+步驟 3：我直接改好一份完整的 index.html 給你下載
+我會在你現有的 index (17).html 裡直接加上：   
+index (17).html
+
+全螢幕登入畫面（維持原本的深色玻璃質感風格，只有帳號、密碼、登入按鈕）。   
+規劃系統登入登入架構.pdf
++ 1
+
+右上角一個「登出」按鈕。
+
+自動判斷：如果網址帶有 ?track=...（客戶掃 QR Code 進來），直接跳過登入畫面，呼叫步驟 2 的安全函式顯示出貨明細；如果是平常開網址，沒登入就只會看到登入畫面，登入成功才載入 ERP 資料。   
+index (17).html
++ 1
+
+你要的話，我現在直接把 步驟 2 的 SQL 跟 步驟 3 改好的完整 index.html 產出來給你，你直接複製執行 SQL、把 index.html 上傳覆蓋 GitHub 就收工。
+
+只需要跟我確認一件事：
+你的登入畫面「帳號」欄位，是要直接用 Email 格式（例如 admin@jingche.com.tw）登入就好嗎？（這是 Supabase Auth 最原生、最省事的做法）還是你希望介面顯示「帳號」但背後幫你自動轉？確認完我馬上給你檔案！
+
+直接email
+
+好，直接用 Email 登入最乾淨俐落！
+
+下面直接給你 步驟 2 的保護 SQL，以及把登入、登出、維持登入狀態、QR Code 公開查詢都接好的說明。
+
+步驟 2：在 Supabase SQL Editor 貼上執行（整段複製貼上按 Run）
+這段 SQL 會一次幫你把 9 張資料表鎖起來（只有登入者能讀寫），並建立一支專門給客戶掃 QR Code 用的唯讀查詢函式 get_public_order_tracking。   
+規劃系統登入登入架構 (1).pdf
+
+SQL
+-- ==========================================
+-- 1. 啟用 RLS 並鎖定所有內部資料表（僅限登入者 authenticated 存取）
+-- ==========================================
+DO $$
+DECLARE
+  tbl text;
+  tables text[] := ARRAY[
+    'orders',
+    'products',
+    'vendors',
+    'channels',
+    'services',
+    'stock_ins',
+    'stock_transfers',
+    'stock_in_adjustments',
+    'inventory_movements'
+  ];
+BEGIN
+  FOREACH tbl IN ARRAY tables LOOP
+    IF to_regclass('public.' || tbl) IS NOT NULL THEN
+      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY;', tbl);
+      EXECUTE format('DROP POLICY IF EXISTS "allow_anon_all" ON public.%I;', tbl);
+      EXECUTE format('DROP POLICY IF EXISTS "allow_all" ON public.%I;', tbl);
+      EXECUTE format('DROP POLICY IF EXISTS "authenticated_full_access" ON public.%I;', tbl);
+      EXECUTE format(
+        'CREATE POLICY "authenticated_full_access" ON public.%I FOR ALL TO authenticated USING (true) WITH CHECK (true);',
+        tbl
+      );
+    END IF;
+  END LOOP;
+END $$;
+
+-- ==========================================
+-- 2. 建立 QR Code 公開出貨查詢函式（未登入客戶也能查單筆出貨明細）
+-- ==========================================
+CREATE OR REPLACE FUNCTION public.get_public_order_tracking(p_track text)
+RETURNS jsonb
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT jsonb_build_object(
+    'id', o.id,
+    'order_no', COALESCE(o.order_no, o.id::text),
+    'ship_date', o.ship_date,
+    'status', o.status,
+    'items', COALESCE(o.items, '[]'::jsonb)
+  )
+  FROM public.orders o
+  WHERE o.id::text = p_track OR o.order_no = p_track
+  LIMIT 1;
+$$;
+
+-- 允許未登入訪客（anon）與已登入者（authenticated）呼叫這支查詢函式
+REVOKE ALL ON FUNCTION public.get_public_order_tracking(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_public_order_tracking(text) TO anon, authenticated;
+小提醒：如果執行時出現 column o.order_no does not exist 或 column o.ship_date does not exist 錯誤，只要截圖或貼訊息給我，我幫你對齊實際欄位名稱即可。
+
+步驟 3：更新你的 index.html
+因為目前環境沒有可直接打包下載的檔案工具，而且你先前上傳的 index (17).html 內容較長，我直接幫你把要加進去的三段核心程式碼整理好。你只要打開原本的 index (17).html，照著位置貼上（或把 index (17).html 的 </body> 前跟 <script> 區塊貼給我確認，我直接幫你對接），存檔上傳 GitHub 就完成了！
+
+A. 在 </head> 之前加入登入畫面樣式
+HTML
+<style>
+  #auth-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #0b1914 0%, #102a20 50%, #091410 100%);
+    padding: 20px;
+  }
+  #auth-overlay.hidden {
+    display: none !important;
+  }
+  .auth-card {
+    width: 100%;
+    max-width: 380px;
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 18px;
+    padding: 32px 28px;
+    color: #fff;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  }
+  .auth-card h2 {
+    margin: 0 0 6px;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+  .auth-card p {
+    margin: 0 0 22px;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.72);
+  }
+  .auth-field {
+    margin-bottom: 14px;
+  }
+  .auth-field label {
+    display: block;
+    font-size: 12px;
+    margin-bottom: 6px;
+    color: rgba(255, 255, 255, 0.85);
+  }
+  .auth-field input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 11px 13px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    font-size: 14px;
+    outline: none;
+  }
+  .auth-field input:focus {
+    border-color: #34d399;
+    background: rgba(255, 255, 255, 0.14);
+  }
+  .auth-btn {
+    width: 100%;
+    margin-top: 8px;
+    padding: 12px;
+    border: none;
+    border-radius: 10px;
+    background: #10b981;
+    color: #052e20;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+  .auth-btn:hover { opacity: 0.92; }
+  .auth-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .auth-error {
+    margin-top: 12px;
+    font-size: 13px;
+    color: #fca5a5;
+    min-height: 18px;
+  }
+  #btn-logout {
+    position: fixed;
+    top: 14px;
+    right: 16px;
+    z-index: 9000;
+    padding: 7px 14px;
+    border-radius: 8px;
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    background: rgba(255, 255, 255, 0.9);
+    color: #065f46;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  }
+  #btn-logout.hidden { display: none !important; }
+</style>
+B. 在 <body> 最上方加入登入畫面 HTML 與登出按鈕
+HTML
+<div id="auth-overlay" class="hidden">
+  <form id="auth-form" class="auth-card">
+    <h2>京徹系統</h2>
+    <p>請輸入管理帳號密碼登入</p>
+    <div class="auth-field">
+      <label for="auth-email">Email</label>
+      <input id="auth-email" type="email" autocomplete="username" placeholder="name@example.com" required />
+    </div>
+    <div class="auth-field">
+      <label for="auth-password">密碼</label>
+      <input id="auth-password" type="password" autocomplete="current-password" placeholder="請輸入密碼" required />
+    </div>
+    <button id="auth-submit" class="auth-btn" type="submit">登入</button>
+    <div id="auth-error" class="auth-error"></div>
+  </form>
+</div>
+
+<button id="btn-logout" class="hidden" type="button">登出</button>
+C. 在原本的 <script> 中接上登入檢查與 QR Code 分流
+這段程式會做三件事：
+
+如果網址帶有 ?track=...，直接跳過登入畫面，呼叫 get_public_order_tracking 顯示出貨明細。   
+index (17).html
+
+平常開網址時，自動檢查 supabaseClient.auth.getSession()（Supabase 預設就會把登入狀態存在 localStorage，關閉瀏覽器重開依然維持登入）。
+
+按下「登出」按鈕才會清除登入狀態並回到登入畫面。
+
+JavaScript
+// 確認這裡的變數名稱與你原本建立的 Supabase client 一致（例如 supabaseClient 或 _supabase）
+async function initAuthGate(sb, onAuthenticated) {
+  const params = new URLSearchParams(window.location.search);
+  const trackCode = params.get('track');
+  const overlay = document.getElementById('auth-overlay');
+  const logoutBtn = document.getElementById('btn-logout');
+  const form = document.getElementById('auth-form');
+  const emailInput = document.getElementById('auth-email');
+  const pwdInput = document.getElementById('auth-password');
+  const submitBtn = document.getElementById('auth-submit');
+  const errorBox = document.getElementById('auth-error');
+
+  // 1. 客戶掃 QR Code 進來：免登入，直接走公開查詢函式
+  if (trackCode) {
+    overlay.classList.add('hidden');
+    logoutBtn.classList.add('hidden');
+    const { data, error } = await sb.rpc('get_public_order_tracking', { p_track: trackCode });
+    if (error || !data) {
+      document.body.innerHTML = '<div style="padding:40px;font-family:sans-serif;text-align:center;"><h3>查無此筆出貨紀錄</h3></div>';
+      return;
+    }
+    // 如果你原本就有渲染出貨明細的函式，可在這裡呼叫；以下為預設顯示
+    if (typeof window.renderPublicTracking === 'function') {
+      window.renderPublicTracking(data);
+    }
+    return;
+  }
+
+  // 2. 內部管理模式：檢查是否已有登入 session（關閉瀏覽器仍維持登入）
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) {
+    overlay.classList.add('hidden');
+    logoutBtn.classList.remove('hidden');
+    if (typeof onAuthenticated === 'function') onAuthenticated(session);
+  } else {
+    overlay.classList.remove('hidden');
+    logoutBtn.classList.add('hidden');
+  }
+
+  // 3. 登入送出
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errorBox.textContent = '';
+    submitBtn.disabled = true;
+    submitBtn.textContent = '登入中...';
+
+    const { data, error } = await sb.auth.signInWithPassword({
+      email: emailInput.value.trim(),
+      password: pwdInput.value
+    });
+
+    submitBtn.disabled = false;
+    submitBtn.textContent = '登入';
+
+    if (error) {
+      errorBox.textContent = 'Email 或密碼錯誤，請再確認一次';
+      return;
+    }
+
+    overlay.classList.add('hidden');
+    logoutBtn.classList.remove('hidden');
+    pwdInput.value = '';
+    if (typeof onAuthenticated === 'function') onAuthenticated(data.session);
+  });
+
+  // 4. 登出
+  logoutBtn.addEventListener('click', async () => {
+    await sb.auth.signOut();
+    logoutBtn.classList.add('hidden');
+    overlay.classList.remove('hidden');
+  });
+}
+上線前檢查這 3 件事就好
+步驟 1 在 Supabase Authentication → Users 建好那一組共用 Email + 密碼，並關閉公開註冊。
+
+步驟 2 SQL Editor 跑完沒出現紅字錯誤。
+
+步驟 3 在原本初始化網頁的地方呼叫 initAuthGate(你的supabase變數, () => { 原本載入資料的函式(); })。
+
+執行 SQL 或串接 initAuthGate 時只要有任何報錯或變數名稱不確定，直接把那幾行貼給我，我幫你改到能直接跑！
+
+sql執行後變成
+
+Failed to run sql query: ERROR: 42703: column o.order_no does not exist
+
+LINE 44: 'order_no', COALESCE(o.order_no, o.id::text),
+
+第一段鎖定 9 張表的 RLS 應該已經跑過了，卡在第二段 orders 表沒有 order_no 這個欄位。
+
+先不猜欄位名稱，直接在 Supabase SQL Editor 跑下面這行，把 orders 表的所有欄位名稱印出來：
+
+SQL
+SELECT column_name, data_type
+FROM information_schema.columns
+WHERE table_schema = 'public' AND table_name = 'orders'
+ORDER BY ordinal_position;
+把查詢結果貼給我看（或告訴我單號、出貨日期、明細各叫什麼欄位），我立刻幫你把 get_public_order_tracking 改好重跑！
+
+column_name,data_type
+
+id,text
+
+channel,text
+
+code,text
+
+customer,text
+
+phone,text
+
+address,text
+
+items,jsonb
+
+price,numeric
+
+status,text
+
+carrier,text
+
+tracking_code,text
+
+ship_date,text
+
+shipping_fee,numeric
+
+invoiced,boolean
+
+invoice_no,text
+
+payment_status,text
+
+paid_date,text
+
+created_at,timestamp with time zone
+
+清楚了，單號欄位是 code，而且還有 carrier 跟 tracking_code 可以順便帶給客戶看，完全不會暴露 customer、phone、address 或 price。
+
+直接複製下面這段 SQL 到 Supabase SQL Editor 執行：
+
+SQL
+CREATE OR REPLACE FUNCTION public.get_public_order_tracking(p_track text)
+RETURNS jsonb
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT jsonb_build_object(
+    'id', o.id,
+    'code', COALESCE(o.code, o.id),
+    'ship_date', o.ship_date,
+    'status', o.status,
+    'carrier', o.carrier,
+    'tracking_code', o.tracking_code,
+    'items', COALESCE(o.items, '[]'::jsonb)
+  )
+  FROM public.orders o
+  WHERE o.id = p_track OR o.code = p_track
+  LIMIT 1;
+$$;
+
+REVOKE ALL ON FUNCTION public.get_public_order_tracking(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_public_order_tracking(text) TO anon, authenticated;
+跑完顯示成功後，資料庫這一邊就全部搞定了！接下來換到你的 index.html，只要把前面給你的登入畫面、登出按鈕跟 initAuthGate 接上去就行。如果你不確定 index.html 裡哪裡要放、或是原本的 Supabase client 叫什麼名字，把那幾行貼給我，我直接幫你對好。
+
+index請提供給我檔案即可，我直接更新
+
+Your HTML file is ready
+
+「HTML」圖示
+index
+ HTML 
+已經根據你的 index (17).html 改好並打包成完整的 index.html，直接下載覆蓋上傳 GitHub 即可。這次總共只動了 3 個地方：
+
+加上全螢幕登入畫面與右上角登出按鈕：未登入時隱藏 erp-app-shell 只顯示 Email / 密碼登入框，維持深色玻璃質感風格。
+
+維持登入狀態：使用 Supabase Auth 預設的 localStorage session，關閉瀏覽器重開不會登出，只有按右上角「登出」才會回到登入畫面。
+
+QR Code 公開查詢改走安全函式：當網址帶 ?track=... 時，直接跳過登入畫面，改呼叫剛剛建立的 get_public_order_tracking RPC 函式顯示單筆出貨明細，不再直接讀取受 RLS 保護的 orders 與 products 資料表。
+
+上傳前確認 Supabase → Authentication → Users 已建立那組共用 Email / 密碼，並且前面的保護 SQL（RLS + get_public_order_tracking）都已執行成功就行！如果有任何地方顯示不如預期，直接跟我說。
+
+
+
+
+
+
+
+Gemini 是 AI，有時可能會出錯。
+
+將聊天轉換為 PDF
+將聊天轉換為 PDF
+在 Acrobat 中開啟此聊天
+正在分析
 <!DOCTYPE html>
 <html lang="zh-TW" class="dark">
 <head>
@@ -172,8 +676,126 @@
     ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 9999px; }
     ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.28); }
   </style>
+  <style id="auth-gate-styles">
+    #auth-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #0b1914 0%, #102a20 50%, #091410 100%);
+      padding: 20px;
+    }
+    #auth-overlay.hidden {
+      display: none !important;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 380px;
+      background: rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 18px;
+      padding: 32px 28px;
+      color: #fff;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .auth-card h2 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .auth-card p {
+      margin: 0 0 22px;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.72);
+    }
+    .auth-field {
+      margin-bottom: 14px;
+    }
+    .auth-field label {
+      display: block;
+      font-size: 12px;
+      margin-bottom: 6px;
+      color: rgba(255, 255, 255, 0.85);
+    }
+    .auth-field input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+    }
+    .auth-field input:focus {
+      border-color: #34d399;
+      background: rgba(255, 255, 255, 0.14);
+    }
+    .auth-btn {
+      width: 100%;
+      margin-top: 8px;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: #10b981;
+      color: #052e20;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .auth-btn:hover { opacity: 0.92; }
+    .auth-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .auth-error {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #fca5a5;
+      min-height: 18px;
+    }
+    #btn-logout {
+      position: fixed;
+      top: 14px;
+      right: 16px;
+      z-index: 9000;
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      background: rgba(255, 255, 255, 0.92);
+      color: #065f46;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    }
+    #btn-logout:hover { background: #ecfdf5; }
+    #btn-logout.hidden { display: none !important; }
+  </style>
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-sky-500/30 selection:text-sky-200">
+  <div id="auth-overlay" class="hidden">
+    <form id="auth-form" class="auth-card">
+      <h2>京徹系統</h2>
+      <p>請輸入管理帳號密碼登入</p>
+      <div class="auth-field">
+        <label for="auth-email">Email</label>
+        <input id="auth-email" type="email" autocomplete="username" placeholder="name@example.com" required />
+      </div>
+      <div class="auth-field">
+        <label for="auth-password">密碼</label>
+        <input id="auth-password" type="password" autocomplete="current-password" placeholder="請輸入密碼" required />
+      </div>
+      <button id="auth-submit" class="auth-btn" type="submit">登入</button>
+      <div id="auth-error" class="auth-error"></div>
+    </form>
+  </div>
+
+  <button id="btn-logout" class="hidden" type="button">登出</button>
 
   <!-- CUSTOMER QR CODE TRACKING VIEW -->
   <div id="customer-qr-view" class="hidden min-h-screen flex flex-col items-center justify-center p-4">
@@ -2188,25 +2810,17 @@
       lucide.createIcons();
 
       try {
-        const { data: oData, error: orderError } = await supabaseClient.from('orders').select('*').eq('id', trackOrderId).maybeSingle();
+        const { data: order, error: orderError } = await supabaseClient.rpc('get_public_order_tracking', { p_track: trackOrderId });
         if (orderError) throw orderError;
-        let order = oData;
-        if (!order) {
-          const { data: oByCode, error: codeError } = await supabaseClient.from('orders').select('*').eq('code', trackOrderId).maybeSingle();
-          if (codeError) throw codeError;
-          order = oByCode;
-        }
         if (!order) {
           document.getElementById('qr-view-loading').classList.add('hidden');
           document.getElementById('qr-view-error').classList.remove('hidden');
           return;
         }
 
-        // QR 公開查詢頁不會執行後台 loadDataFromCloud()，因此必須自行取得商品主檔。
-        // 若公開讀取 products 被 RLS 擋下，新訂單仍可用 items 內的商品名稱快照正常顯示。
-        let qrProducts = [];
-        const { data: productRows, error: productError } = await supabaseClient.from('products').select('*');
-        if (!productError && Array.isArray(productRows)) qrProducts = productRows;
+        // RLS 啟用後未登入訪客不會直接讀取 products 表，改用訂單 items 內的商品名稱快照顯示
+        const qrProducts = [];
+        const productError = null;
 
         document.getElementById('qr-view-loading').classList.add('hidden');
         const todayStr = new Date().toISOString().split('T')[0];
@@ -5610,17 +6224,77 @@ ${err?.message || err}`);
       lucide.createIcons();
     }
 
+    async function initAuthGate() {
+      const overlay = document.getElementById('auth-overlay');
+      const logoutBtn = document.getElementById('btn-logout');
+      const form = document.getElementById('auth-form');
+      const emailInput = document.getElementById('auth-email');
+      const pwdInput = document.getElementById('auth-password');
+      const submitBtn = document.getElementById('auth-submit');
+      const errorBox = document.getElementById('auth-error');
+      const appShell = document.getElementById('erp-app-shell');
+
+      const enterApp = () => {
+        overlay.classList.add('hidden');
+        logoutBtn.classList.remove('hidden');
+        if (appShell) appShell.classList.remove('hidden');
+        loadDataFromCloud();
+        showTab('calendar');
+        switchInvSubtab('supplier');
+      };
+
+      // 檢查是否已有登入狀態（Supabase 預設將 session 存於 localStorage，關閉瀏覽器後仍維持登入）
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (session) {
+        enterApp();
+      } else {
+        if (appShell) appShell.classList.add('hidden');
+        logoutBtn.classList.add('hidden');
+        overlay.classList.remove('hidden');
+      }
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        errorBox.textContent = '';
+        submitBtn.disabled = true;
+        submitBtn.textContent = '登入中...';
+
+        const { error } = await supabaseClient.auth.signInWithPassword({
+          email: emailInput.value.trim(),
+          password: pwdInput.value
+        });
+
+        submitBtn.disabled = false;
+        submitBtn.textContent = '登入';
+
+        if (error) {
+          errorBox.textContent = 'Email 或密碼錯誤，請再確認一次';
+          return;
+        }
+
+        pwdInput.value = '';
+        enterApp();
+      });
+
+      logoutBtn.addEventListener('click', async () => {
+        await supabaseClient.auth.signOut();
+        logoutBtn.classList.add('hidden');
+        if (appShell) appShell.classList.add('hidden');
+        overlay.classList.remove('hidden');
+      });
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       const params = new URLSearchParams(window.location.search);
       const trackParam = params.get('track');
       if (trackParam) {
         initCustomerTrackView(trackParam.trim());
       } else {
-        loadDataFromCloud();
-        showTab('calendar');
-        switchInvSubtab('supplier');
+        initAuthGate();
       }
     });
   </script>
 </body>
 </html>
+index.html
+目前顯示的是「index.html」。
