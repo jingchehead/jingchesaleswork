@@ -234,8 +234,35 @@
     </div>
   </div>
 
+  <!-- LOGIN GATE -->
+  <div id="login-view" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:#050811;">
+    <form id="login-form" class="w-full max-w-sm apple-glass rounded-3xl p-7 border border-sky-400/30 space-y-5 shadow-2xl" autocomplete="on">
+      <div class="flex items-center space-x-3.5">
+        <div class="w-11 h-11 rounded-2xl overflow-hidden bg-slate-900/80 border border-white/15 shrink-0">
+          <img src="https://wrctlmucghulvcytdaad.supabase.co/storage/v1/object/public/LOGO/LOGO-1.jpg" alt="京徹" class="w-full h-full object-cover" />
+        </div>
+        <div>
+          <h1 class="text-base font-bold text-white tracking-tight">京徹丨業務管理作業系統</h1>
+          <p class="text-[11px] text-slate-400 mt-0.5">請輸入帳號密碼</p>
+        </div>
+      </div>
+      <div class="space-y-1.5">
+        <label for="login-account" class="text-xs text-slate-300">帳號</label>
+        <input id="login-account" name="username" type="text" autocomplete="username" autocapitalize="none" required
+          class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/15 text-sm text-white outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-400/30" />
+      </div>
+      <div class="space-y-1.5">
+        <label for="login-password" class="text-xs text-slate-300">密碼</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" required
+          class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/15 text-sm text-white outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-400/30" />
+      </div>
+      <p id="login-error" class="hidden text-xs text-rose-300"></p>
+      <button id="login-btn" type="submit" class="w-full apple-btn-primary text-white py-2.5 rounded-xl text-sm font-medium disabled:opacity-60">登入</button>
+    </form>
+  </div>
+
   <!-- MAIN ERP APP SHELL -->
-  <div id="erp-app-shell" class="flex-1 flex flex-col">
+  <div id="erp-app-shell" class="hidden flex-1 flex flex-col">
     <!-- Header / Navigation -->
     <header class="sticky top-0 z-40 apple-glass border-b border-white/10 px-6 py-3.5 flex flex-wrap justify-between items-center gap-4">
       <div class="flex items-center space-x-3.5">
@@ -282,6 +309,9 @@
         </button>
       </nav>
 
+      <button onclick="logoutErp()" class="text-xs text-slate-400 hover:text-sky-300 px-3 py-2 rounded-xl border border-white/10 flex items-center space-x-1.5 whitespace-nowrap">
+        <i data-lucide="log-out" class="w-3.5 h-3.5"></i><span>登出</span>
+      </button>
     </header>
 
     <!-- Main Area -->
@@ -2186,43 +2216,26 @@
       lucide.createIcons();
 
       try {
-        const { data: oData, error: orderError } = await supabaseClient.from('orders').select('*').eq('id', trackOrderId).maybeSingle();
+        // 只透過資料庫安全函式取得這張訂單的公開欄位，不直接讀取 orders / products。
+        const { data: order, error: orderError } = await supabaseClient.rpc('get_public_order', { p_key: trackOrderId });
         if (orderError) throw orderError;
-        let order = oData;
-        if (!order) {
-          const { data: oByCode, error: codeError } = await supabaseClient.from('orders').select('*').eq('code', trackOrderId).maybeSingle();
-          if (codeError) throw codeError;
-          order = oByCode;
-        }
         if (!order) {
           document.getElementById('qr-view-loading').classList.add('hidden');
           document.getElementById('qr-view-error').classList.remove('hidden');
           return;
         }
 
-        // QR 公開查詢頁不會執行後台 loadDataFromCloud()，因此必須自行取得商品主檔。
-        // 若公開讀取 products 被 RLS 擋下，新訂單仍可用 items 內的商品名稱快照正常顯示。
-        let qrProducts = [];
-        const { data: productRows, error: productError } = await supabaseClient.from('products').select('*');
-        if (!productError && Array.isArray(productRows)) qrProducts = productRows;
-
         document.getElementById('qr-view-loading').classList.add('hidden');
         const todayStr = new Date().toISOString().split('T')[0];
         document.getElementById('qr-order-code').innerText = order.code || '-';
-        document.getElementById('qr-ship-date').innerText = order.ship_date || order.shipDate || todayStr;
+        document.getElementById('qr-ship-date').innerText = order.ship_date || todayStr;
         document.getElementById('qr-order-status').innerText = order.status || '處理中';
 
         const items = Array.isArray(order.items) ? order.items : [];
         document.getElementById('qr-items-list').innerHTML = items.length > 0
-          ? items.map(it => {
-              const productName = getOrderItemDisplayName(it, qrProducts);
-              return `<div class="py-2.5 flex justify-between items-center text-xs"><span class="text-white font-medium pr-3">${escapeOrderHtml(productName)}</span><span class="font-mono font-bold text-sky-300 whitespace-nowrap">× ${Number(it.qty) || 1}</span></div>`;
-            }).join('')
+          ? items.map(it => `<div class="py-2.5 flex justify-between items-center text-xs"><span class="text-white font-medium pr-3">${escapeOrderHtml(it.name)}</span><span class="font-mono font-bold text-sky-300 whitespace-nowrap">× ${Number(it.qty) || 1}</span></div>`).join('')
           : '<div class="py-3 text-xs text-slate-400 text-center">無商品明細資料</div>';
 
-        if (productError && items.some(it => !(it.productName || it.product_name || it.name))) {
-          console.warn('QR 頁面無法讀取 products 主檔，將使用訂單商品名稱快照或識別碼顯示：', productError);
-        }
         document.getElementById('qr-view-content').classList.remove('hidden');
         lucide.createIcons();
       } catch (err) {
@@ -5607,16 +5620,69 @@ ${err?.message || err}`);
       lucide.createIcons();
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
+    // ===== 登入控管 =====
+    // 帳號只輸入名稱（例如 jingche）時，自動補上網域，對應 Supabase Auth 的 Email。
+    const LOGIN_EMAIL_DOMAIN = '@jingche.app';
+
+    function showLoginView() {
+      document.getElementById('erp-app-shell').classList.add('hidden');
+      document.getElementById('login-view').classList.remove('hidden');
+      document.getElementById('login-account').focus();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function enterErp() {
+      document.getElementById('login-view').classList.add('hidden');
+      document.getElementById('erp-app-shell').classList.remove('hidden');
+      loadDataFromCloud();
+      showTab('calendar');
+      switchInvSubtab('supplier');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function logoutErp() {
+      await supabaseClient.auth.signOut();
+      location.reload();
+    }
+
+    function initLoginForm() {
+      document.getElementById('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('login-btn');
+        const errEl = document.getElementById('login-error');
+        let account = document.getElementById('login-account').value.trim();
+        const password = document.getElementById('login-password').value;
+        if (account && !account.includes('@')) account += LOGIN_EMAIL_DOMAIN;
+        errEl.classList.add('hidden');
+        btn.disabled = true; btn.textContent = '登入中…';
+        const { error } = await supabaseClient.auth.signInWithPassword({ email: account, password });
+        btn.disabled = false; btn.textContent = '登入';
+        if (error) {
+          errEl.textContent = '帳號或密碼錯誤，請重新輸入。';
+          errEl.classList.remove('hidden');
+          document.getElementById('login-password').value = '';
+          return;
+        }
+        document.getElementById('login-password').value = '';
+        enterErp();
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
       const params = new URLSearchParams(window.location.search);
       const trackParam = params.get('track');
       if (trackParam) {
+        // 客戶 QR Code 查詢：免登入
         initCustomerTrackView(trackParam.trim());
-      } else {
-        loadDataFromCloud();
-        showTab('calendar');
-        switchInvSubtab('supplier');
+        return;
       }
+      initLoginForm();
+      // 登入狀態由 Supabase 存在瀏覽器，關閉後重開仍會保持，直到按登出
+      supabaseClient.auth.onAuthStateChange((event) => {
+        if (event === 'SIGNED_OUT') showLoginView();
+      });
+      const { data: { session } } = await supabaseClient.auth.getSession();
+      if (session) enterErp(); else showLoginView();
     });
   </script>
 </body>
